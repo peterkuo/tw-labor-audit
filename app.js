@@ -1,0 +1,837 @@
+'use strict';
+
+(function () {
+  const el = id => document.getElementById(id);
+  const storageLangKey = 'tw-labor-audit.language';
+  const storageStateKey = 'tw-labor-audit.state.v1';
+
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  const toast = el('toast');
+  const toastText = el('toastText');
+  const toastUndoBtn = el('toastUndoBtn');
+
+  let toastTimer = 0;
+  let undoCallback = null;
+  let currentLang = 'en';
+
+  function showToast(message, durationMs = 2000, onUndo = null) {
+    if (!toast || !toastText) return;
+    clearTimeout(toastTimer);
+    undoCallback = typeof onUndo === 'function' ? onUndo : null;
+    toastText.textContent = String(message ?? '');
+    if (toastUndoBtn) {
+      toastUndoBtn.hidden = !undoCallback;
+    }
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      hideToast();
+    }, durationMs);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    undoCallback = null;
+    if (toastUndoBtn) toastUndoBtn.hidden = true;
+    if (!toast) return;
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }
+
+  if (toastUndoBtn) {
+    toastUndoBtn.onclick = () => {
+      const fn = undoCallback;
+      hideToast();
+      if (fn) fn();
+    };
+  }
+
+  // Global error escape hatch
+  function handleFatalError() {
+    const box = el('errorFallback');
+    if (!box) return;
+    const t = messages[currentLang] || messages.en;
+    box.textContent = t.errorFallback || 'Something went wrong. Please reload or reset.';
+    box.hidden = false;
+  }
+  window.addEventListener('error', handleFatalError);
+  window.addEventListener('unhandledrejection', handleFatalError);
+
+  function todayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function defaultState() {
+    const today = todayIso();
+    return {
+      schemaVersion: 1,
+      activeTab: 'overtime',
+      payType: 'monthly',
+      monthlyWage: 36000,
+      hourlyWage: 200,
+      dayType: 'weekday',
+      otHours: 2,
+      multiplierMode: 'decimal',
+      paidAmount: '',
+      otLog: [],
+      startDate: '2024-03-15',
+      endDate: today,
+      usedDays: 7,
+      avgWage: 36000,
+      avgWageCustom: false,
+      noticeDate: today
+    };
+  }
+
+  function sanitizeState(raw) {
+    const def = defaultState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+    const s = { ...def };
+    if (['overtime', 'leave', 'severance'].includes(raw.activeTab)) s.activeTab = raw.activeTab;
+    if (raw.payType === 'hourly' || raw.payType === 'monthly') s.payType = raw.payType;
+    if (Number.isFinite(Number(raw.monthlyWage)) && Number(raw.monthlyWage) >= 0) s.monthlyWage = Number(raw.monthlyWage);
+    if (Number.isFinite(Number(raw.hourlyWage)) && Number(raw.hourlyWage) >= 0) s.hourlyWage = Number(raw.hourlyWage);
+    if (['weekday', 'restday', 'holiday'].includes(raw.dayType)) s.dayType = raw.dayType;
+    if (Number.isFinite(Number(raw.otHours)) && Number(raw.otHours) >= 0 && Number(raw.otHours) <= 24) s.otHours = Number(raw.otHours);
+    if (raw.multiplierMode === 'exact' || raw.multiplierMode === 'decimal') s.multiplierMode = raw.multiplierMode;
+    if (raw.paidAmount !== undefined && raw.paidAmount !== null && String(raw.paidAmount).trim() !== '' && Number.isFinite(Number(raw.paidAmount))) {
+      s.paidAmount = String(Math.max(0, Number(raw.paidAmount)));
+    }
+    if (Array.isArray(raw.otLog)) {
+      s.otLog = raw.otLog.slice(0, 60).filter(item =>
+        item && typeof item === 'object' &&
+        ['weekday', 'restday', 'holiday'].includes(item.dayType) &&
+        Number.isFinite(Number(item.hours)) && Number(item.hours) > 0 &&
+        Number.isFinite(Number(item.totalPay)) && Number(item.totalPay) >= 0
+      ).map(item => ({
+        dayType: item.dayType,
+        hours: Number(item.hours),
+        multiplierMode: item.multiplierMode === 'exact' ? 'exact' : 'decimal',
+        totalPay: Math.round(Number(item.totalPay))
+      }));
+    }
+    if (typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate)) s.startDate = raw.startDate;
+    if (typeof raw.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.endDate)) s.endDate = raw.endDate;
+    if (Number.isFinite(Number(raw.usedDays)) && Number(raw.usedDays) >= 0) s.usedDays = Number(raw.usedDays);
+    if (typeof raw.avgWageCustom === 'boolean') s.avgWageCustom = raw.avgWageCustom;
+    if (Number.isFinite(Number(raw.avgWage)) && Number(raw.avgWage) >= 0) s.avgWage = Number(raw.avgWage);
+    if (!s.avgWageCustom) s.avgWage = s.monthlyWage;
+    if (typeof raw.noticeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.noticeDate)) s.noticeDate = raw.noticeDate;
+    return s;
+  }
+
+  function loadState() {
+    try {
+      const text = localStorage.getItem(storageStateKey);
+      if (!text) return defaultState();
+      return sanitizeState(JSON.parse(text));
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageStateKey, JSON.stringify(state));
+    } catch {}
+  }
+
+  window.hasUnsavedWork = () => state.otLog.length > 0;
+
+  // Language setup
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(storageLangKey)); } catch {}
+  if (el('version')) el('version').textContent = RELEASE;
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+  const formatNtd = n => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const formatDec = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function translate() {
+    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    currentLang = messages[code] ? code : 'en';
+    const t = messages[currentLang];
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    document.title = t.appTitle;
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) {
+      const node = el(id);
+      if (node) node.setAttribute('aria-label', t[id]);
+    }
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (Object.hasOwn(t, key)) node.textContent = t[key];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'tw-labor-audit', v: ver, lang: currentLang });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    renderAll();
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(storageLangKey, choice);
+      else localStorage.removeItem(storageLangKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  el('help').onclick = () => dialog.showModal();
+  document.addEventListener('keydown', event => {
+    if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (dialog && !dialog.open) {
+        event.preventDefault();
+        dialog.showModal();
+      }
+    }
+  });
+
+  function syncInputsFromState() {
+    el('wageInput').value = state.payType === 'monthly' ? state.monthlyWage : state.hourlyWage;
+    el('otHours').value = state.otHours;
+    el('paidAmount').value = state.paidAmount;
+    el('leaveStartDate').value = state.startDate;
+    el('leaveEndDate').value = state.endDate;
+    el('leaveUsedDays').value = state.usedDays;
+    el('sevStartDate').value = state.startDate;
+    el('sevEndDate').value = state.endDate;
+    el('sevAvgWage').value = state.avgWage;
+    el('sevNoticeDate').value = state.noticeDate;
+  }
+
+  function setActiveTab(tab) {
+    state.activeTab = tab;
+    const map = {
+      overtime: ['tabOvertime', 'panelOvertime'],
+      leave: ['tabLeave', 'panelLeave'],
+      severance: ['tabSeverance', 'panelSeverance']
+    };
+    for (const [k, [btnId, panelId]] of Object.entries(map)) {
+      const active = k === tab;
+      el(btnId).setAttribute('aria-selected', String(active));
+      el(panelId).hidden = !active;
+    }
+    saveState();
+  }
+
+  el('tabOvertime').onclick = () => setActiveTab('overtime');
+  el('tabLeave').onclick = () => setActiveTab('leave');
+  el('tabSeverance').onclick = () => setActiveTab('severance');
+
+  function setSeg(activeId, inactiveIds) {
+    el(activeId).classList.add('active');
+    el(activeId).setAttribute('aria-pressed', 'true');
+    for (const id of inactiveIds) {
+      el(id).classList.remove('active');
+      el(id).setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  el('payMonthly').onclick = () => {
+    state.payType = 'monthly';
+    el('wageInput').value = state.monthlyWage;
+    saveState();
+    renderAll();
+  };
+  el('payHourly').onclick = () => {
+    state.payType = 'hourly';
+    el('wageInput').value = state.hourlyWage;
+    saveState();
+    renderAll();
+  };
+  el('wageInput').oninput = () => {
+    const val = Math.max(0, Number(el('wageInput').value) || 0);
+    if (state.payType === 'monthly') {
+      state.monthlyWage = val;
+      if (!state.avgWageCustom) {
+        state.avgWage = val;
+        el('sevAvgWage').value = val;
+      }
+    } else {
+      state.hourlyWage = val;
+    }
+    saveState();
+    renderAll();
+  };
+
+  el('dayWeekday').onclick = () => { state.dayType = 'weekday'; saveState(); renderAll(); };
+  el('dayRestday').onclick = () => { state.dayType = 'restday'; saveState(); renderAll(); };
+  el('dayHoliday').onclick = () => { state.dayType = 'holiday'; saveState(); renderAll(); };
+
+  el('multDecimal').onclick = () => { state.multiplierMode = 'decimal'; saveState(); renderAll(); };
+  el('multExact').onclick = () => { state.multiplierMode = 'exact'; saveState(); renderAll(); };
+
+  el('otHours').oninput = () => {
+    state.otHours = Math.max(0, Math.min(24, Number(el('otHours').value) || 0));
+    saveState();
+    renderAll();
+  };
+  for (const chip of document.querySelectorAll('.hour-chip')) {
+    chip.onclick = () => {
+      state.otHours = Number(chip.dataset.hours) || 0;
+      el('otHours').value = state.otHours;
+      saveState();
+      renderAll();
+    };
+  }
+  el('paidAmount').oninput = () => {
+    state.paidAmount = el('paidAmount').value.trim();
+    saveState();
+    renderAll();
+  };
+
+  function syncDates(start, end) {
+    state.startDate = start;
+    state.endDate = end;
+    el('leaveStartDate').value = start;
+    el('leaveEndDate').value = end;
+    el('sevStartDate').value = start;
+    el('sevEndDate').value = end;
+    saveState();
+    renderAll();
+  }
+
+  el('leaveStartDate').onchange = () => syncDates(el('leaveStartDate').value, state.endDate);
+  el('leaveEndDate').onchange = () => syncDates(state.startDate, el('leaveEndDate').value);
+  el('sevStartDate').onchange = () => syncDates(el('sevStartDate').value, state.endDate);
+  el('sevEndDate').onchange = () => syncDates(state.startDate, el('sevEndDate').value);
+
+  el('leaveUsedDays').oninput = () => {
+    state.usedDays = Math.max(0, Number(el('leaveUsedDays').value) || 0);
+    saveState();
+    renderAll();
+  };
+  el('sevAvgWage').oninput = () => {
+    state.avgWageCustom = true;
+    state.avgWage = Math.max(0, Number(el('sevAvgWage').value) || 0);
+    saveState();
+    renderAll();
+  };
+  el('sevNoticeDate').onchange = () => {
+    state.noticeDate = el('sevNoticeDate').value;
+    saveState();
+    renderAll();
+  };
+
+  function tierLabel(t, tier) {
+    const map = {
+      weekday_t1: 'tierWeekday1',
+      weekday_t2: 'tierWeekday2',
+      weekday_over4: 'tierWeekdayOver',
+      restday_t1: 'tierRest1',
+      restday_t2: 'tierRest2',
+      restday_t3: 'tierRest3',
+      restday_over12: 'tierRestOver',
+      holiday_day: 'tierHolidayDay',
+      holiday_hourly: 'tierHolidayHourly',
+      holiday_t1: 'tierHoliday1',
+      holiday_t2: 'tierHoliday2',
+      holiday_over12: 'tierHolidayOver'
+    };
+    const template = t[map[tier.tier]] || tier.tier;
+    return template.replace('{rate}', tier.rateLabel);
+  }
+
+  function dayTypeLabel(t, dayType) {
+    if (dayType === 'restday') return t.dayRestday;
+    if (dayType === 'holiday') return t.dayHoliday;
+    return t.dayWeekday;
+  }
+
+  function computeCurrentAudits() {
+    const rateInfo = LaborEngine.calcHourlyRate(state);
+    const ot = LaborEngine.calcOvertimeEntry({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      dayType: state.dayType,
+      hours: state.otHours,
+      multiplierMode: state.multiplierMode
+    });
+    const logSum = state.otLog.reduce((s, x) => s + x.totalPay, 0);
+    const leave = LaborEngine.calcAnnualLeaveAudit({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      startDate: state.startDate,
+      endDate: state.endDate,
+      usedDays: state.usedDays
+    });
+    const sev = LaborEngine.calcSeveranceAudit({
+      startDate: state.startDate,
+      endDate: state.endDate,
+      avgMonthlyWage: state.avgWage,
+      noticeDate: state.noticeDate
+    });
+    const combinedTotal = (sev.valid ? sev.totalSeveranceAndNotice : 0) +
+      (leave.valid ? leave.cashOutAmount : 0) + logSum;
+    return { rateInfo, ot, logSum, leave, sev, combinedTotal };
+  }
+
+  function formatTenure(t, tenure) {
+    if (!tenure?.valid) return '—';
+    return currentLang === 'zh-TW'
+      ? `${tenure.years} 年 ${tenure.months} 月 ${tenure.days} 日`
+      : `${tenure.years}y ${tenure.months}m ${tenure.days}d`;
+  }
+
+  function renderAll() {
+    const t = messages[currentLang] || messages.en;
+    const { rateInfo, ot, logSum, leave, sev, combinedTotal } = computeCurrentAudits();
+
+    // Active tab state
+    setActiveTab(state.activeTab);
+
+    // Wage section
+    if (state.payType === 'monthly') {
+      setSeg('payMonthly', ['payHourly']);
+      el('wageInputLabel').textContent = t.monthlyWageLabel;
+    } else {
+      setSeg('payHourly', ['payMonthly']);
+      el('wageInputLabel').textContent = t.hourlyWageLabel;
+    }
+    el('derivedHourlyVal').textContent = 'NT$' + formatDec(rateInfo.hourlyRate) + (currentLang === 'zh-TW' ? ' / 時' : ' / hr');
+    el('derivedDailyVal').textContent = `${t.derivedDaily}: NT$${formatDec(rateInfo.dailyRate)}`;
+    const minWarn = el('minWageWarn');
+    if (rateInfo.belowMinimum) {
+      minWarn.textContent = state.payType === 'monthly' ? t.minWageWarnMonthly : t.minWageWarnHourly;
+      minWarn.hidden = false;
+    } else {
+      minWarn.hidden = true;
+    }
+
+    // Overtime section
+    if (state.dayType === 'weekday') setSeg('dayWeekday', ['dayRestday', 'dayHoliday']);
+    else if (state.dayType === 'restday') setSeg('dayRestday', ['dayWeekday', 'dayHoliday']);
+    else setSeg('dayHoliday', ['dayWeekday', 'dayRestday']);
+
+    if (state.multiplierMode === 'decimal') setSeg('multDecimal', ['multExact']);
+    else setSeg('multExact', ['multDecimal']);
+
+    el('otResultValue').textContent = formatNtd(ot.totalPay);
+    el('dailyLimitWarn').hidden = !ot.exceedsDailyLimit;
+
+    const breakdownList = el('otBreakdown');
+    breakdownList.replaceChildren();
+    for (const tier of ot.tiers) {
+      const li = document.createElement('li');
+      const left = document.createElement('span');
+      left.textContent = `${tierLabel(t, tier)} · ${tier.hours}h`;
+      const right = document.createElement('strong');
+      right.className = 'mono';
+      right.dir = 'ltr';
+      right.textContent = `NT$${formatDec(tier.amount)}`;
+      li.append(left, right);
+      breakdownList.append(li);
+    }
+
+    const paidRaw = state.paidAmount;
+    const shortfallRow = el('otShortfallRow');
+    if (paidRaw !== '' && Number.isFinite(Number(paidRaw))) {
+      const paid = Number(paidRaw);
+      const target = state.otLog.length > 0 ? logSum : ot.totalPay;
+      const diff = paid - target;
+      shortfallRow.hidden = false;
+      shortfallRow.classList.toggle('underpaid', diff < 0);
+      el('otShortfallVal').textContent = diff < 0
+        ? `${t.shortfallUnder}${Math.abs(diff).toLocaleString('en-US')}`
+        : `${t.shortfallOk}${diff.toLocaleString('en-US')})`;
+    } else {
+      shortfallRow.hidden = true;
+    }
+
+    // Overtime monthly log
+    el('logTotalVal').textContent = formatNtd(logSum);
+    el('clearLogBtn').hidden = state.otLog.length === 0;
+    el('otLogEmpty').hidden = state.otLog.length > 0;
+    const logList = el('otLogList');
+    logList.replaceChildren();
+    state.otLog.forEach((item, idx) => {
+      const li = document.createElement('li');
+      const meta = document.createElement('div');
+      meta.className = 'log-item-meta';
+      const title = document.createElement('span');
+      title.textContent = `${dayTypeLabel(t, item.dayType)} · ${item.hours}h`;
+      const sub = document.createElement('small');
+      sub.textContent = item.multiplierMode === 'exact' ? t.multExact : t.multDecimal;
+      meta.append(title, sub);
+
+      const right = document.createElement('div');
+      right.className = 'log-item-right';
+      const amt = document.createElement('strong');
+      amt.className = 'mono';
+      amt.dir = 'ltr';
+      amt.textContent = formatNtd(item.totalPay);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'log-remove';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', `${t.clear} #${idx + 1}`);
+      rm.onclick = () => {
+        state.otLog.splice(idx, 1);
+        saveState();
+        renderAll();
+      };
+      right.append(amt, rm);
+      li.append(meta, right);
+      logList.append(li);
+    });
+
+    // Annual leave section
+    el('leaveDateError').hidden = leave.valid;
+    if (leave.valid) {
+      const dayUnit = currentLang === 'zh-TW' ? ' 天' : ' d';
+      el('leaveCashOutVal').textContent = formatNtd(leave.cashOutAmount);
+      el('anniversaryTotalVal').textContent = leave.anniversaryTotalDays + dayUnit;
+      el('calendarTotalVal').textContent = leave.calendarFullTotalDays + dayUnit;
+      el('unusedDaysVal').textContent = leave.unusedStatutoryDays + dayUnit;
+      el('topUpDaysVal').textContent = leave.terminationTopUpDays > 0
+        ? '+' + leave.terminationTopUpDays + dayUnit
+        : '0' + dayUnit;
+      el('nextMilestoneNote').textContent = leave.nextMilestone
+        ? `${t.nextMilestoneLabel}: ${leave.nextMilestone.grantDate} (+${leave.nextMilestone.days}${dayUnit})`
+        : '';
+
+      const annBody = el('anniversaryTableBody');
+      annBody.replaceChildren();
+      for (const g of leave.grants) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.textContent = g.labelYears === 0.5
+          ? (currentLang === 'zh-TW' ? '滿半年' : '6 mo')
+          : (currentLang === 'zh-TW' ? `滿 ${g.labelYears} 年` : `${g.labelYears} yr`);
+        const td2 = document.createElement('td');
+        td2.textContent = g.grantDate;
+        const td3 = document.createElement('td');
+        td3.className = 'num';
+        td3.textContent = String(g.days);
+        tr.append(td1, td2, td3);
+        annBody.append(tr);
+      }
+
+      const calBody = el('calendarTableBody');
+      calBody.replaceChildren();
+      for (const row of leave.calendarYears) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.textContent = String(row.year);
+        const td2 = document.createElement('td');
+        td2.className = 'num';
+        td2.textContent = String(row.days);
+        tr.append(td1, td2);
+        calBody.append(tr);
+      }
+    } else {
+      el('leaveCashOutVal').textContent = '—';
+      el('anniversaryTotalVal').textContent = '—';
+      el('calendarTotalVal').textContent = '—';
+      el('unusedDaysVal').textContent = '—';
+      el('topUpDaysVal').textContent = '—';
+      el('nextMilestoneNote').textContent = '';
+      el('anniversaryTableBody').replaceChildren();
+      el('calendarTableBody').replaceChildren();
+    }
+
+    // Severance section
+    el('sevDateError').hidden = sev.valid;
+    if (sev.valid) {
+      const dayUnit = currentLang === 'zh-TW' ? ' 天' : ' d';
+      const moUnit = currentLang === 'zh-TW' ? ' 個月' : ' mo';
+      el('actualNoticeReadout').textContent = `${t.actualNoticeLabel}: ${sev.actualNoticeDays}${dayUnit}`;
+      el('sevTotalVal').textContent = formatNtd(sev.totalSeveranceAndNotice);
+      el('sevTenureVal').textContent = formatTenure(t, sev.tenure);
+      el('sevBaseVal').textContent = sev.baseMonths.toFixed(4) + moUnit;
+      el('sevPayVal').textContent = formatNtd(sev.severancePay);
+      el('sevNoticeStatVal').textContent = sev.statutoryNoticeDays + dayUnit;
+      el('sevNoticePayVal').textContent = formatNtd(sev.noticePay);
+      el('sevCombinedVal').textContent = formatNtd(combinedTotal);
+    } else {
+      el('actualNoticeReadout').textContent = '';
+      el('sevTotalVal').textContent = '—';
+      el('sevTenureVal').textContent = '—';
+      el('sevBaseVal').textContent = '—';
+      el('sevPayVal').textContent = '—';
+      el('sevNoticeStatVal').textContent = '—';
+      el('sevNoticePayVal').textContent = '—';
+      el('sevCombinedVal').textContent = '—';
+    }
+  }
+
+  el('addLogBtn').onclick = () => {
+    const ot = LaborEngine.calcOvertimeEntry({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      dayType: state.dayType,
+      hours: state.otHours,
+      multiplierMode: state.multiplierMode
+    });
+    if (ot.hours <= 0 || ot.totalPay <= 0) return;
+    state.otLog.push({
+      dayType: ot.dayType,
+      hours: ot.hours,
+      multiplierMode: ot.multiplierMode,
+      totalPay: ot.totalPay
+    });
+    saveState();
+    renderAll();
+  };
+
+  el('clearLogBtn').onclick = () => {
+    if (state.otLog.length === 0) return;
+    const prevLog = state.otLog.slice();
+    state.otLog = [];
+    saveState();
+    renderAll();
+    const t = messages[currentLang] || messages.en;
+    showToast(t.toastReset, 4500, () => {
+      state.otLog = prevLog;
+      saveState();
+      renderAll();
+      showToast((messages[currentLang] || messages.en).toastRestored, 1800);
+    });
+  };
+
+  el('sampleBtn').onclick = () => {
+    const today = todayIso();
+    state = {
+      schemaVersion: 1,
+      activeTab: state.activeTab,
+      payType: 'monthly',
+      monthlyWage: 42000,
+      hourlyWage: 220,
+      dayType: 'restday',
+      otHours: 4,
+      multiplierMode: 'decimal',
+      paidAmount: '1500',
+      otLog: [
+        { dayType: 'weekday', hours: 2, multiplierMode: 'decimal', totalPay: 469 },
+        { dayType: 'restday', hours: 4, multiplierMode: 'decimal', totalPay: 1054 },
+        { dayType: 'holiday', hours: 6, multiplierMode: 'decimal', totalPay: 1400 }
+      ],
+      startDate: '2023-07-01',
+      endDate: today,
+      usedDays: 5,
+      avgWage: 43500,
+      avgWageCustom: true,
+      noticeDate: today
+    };
+    syncInputsFromState();
+    saveState();
+    renderAll();
+    showToast((messages[currentLang] || messages.en).toastSample, 1800);
+  };
+
+  el('resetBtn').onclick = () => {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    state = defaultState();
+    state.activeTab = snapshot.activeTab;
+    syncInputsFromState();
+    saveState();
+    renderAll();
+    const t = messages[currentLang] || messages.en;
+    showToast(t.toastReset, 4500, () => {
+      state = sanitizeState(snapshot);
+      syncInputsFromState();
+      saveState();
+      renderAll();
+      showToast((messages[currentLang] || messages.en).toastRestored, 1800);
+    });
+  };
+
+  function buildAuditReportLines() {
+    const t = messages[currentLang] || messages.en;
+    const { rateInfo, ot, logSum, leave, sev, combinedTotal } = computeCurrentAudits();
+    const dateStamp = todayIso();
+    const lines = [
+      `${t.appTitle} (${typeof RELEASE === 'string' ? RELEASE : 'v001'} · TW)`,
+      `Date: ${dateStamp}`,
+      `${t.wageSection}: ${state.payType === 'monthly' ? `${t.payTypeMonthly} ${formatNtd(state.monthlyWage)}` : `${t.payTypeHourly} ${formatNtd(state.hourlyWage)}`} (${t.derivedHourly}: NT$${formatDec(rateInfo.hourlyRate)})`,
+      '---'
+    ];
+    if (state.activeTab === 'overtime') {
+      lines.push(`${t.tabOvertime}: ${dayTypeLabel(t, ot.dayType)} · ${ot.hours}h (${ot.multiplierMode === 'exact' ? t.multExact : t.multDecimal})`);
+      for (const tier of ot.tiers) {
+        lines.push(`  • ${tierLabel(t, tier)} × ${tier.hours}h = NT$${formatDec(tier.amount)}`);
+      }
+      lines.push(`${t.otResultLabel}: ${formatNtd(ot.totalPay)}`);
+      if (state.otLog.length > 0) {
+        lines.push(`${t.logTotalLabel} (${state.otLog.length}): ${formatNtd(logSum)}`);
+      }
+    } else if (state.activeTab === 'leave' && leave.valid) {
+      lines.push(`${t.tabLeave}: ${leave.tenure.startDate} → ${leave.tenure.endDate} (${formatTenure(t, leave.tenure)})`);
+      lines.push(`${t.anniversaryTotalLabel}: ${leave.anniversaryTotalDays}d | ${t.calendarTotalLabel}: ${leave.calendarFullTotalDays}d`);
+      lines.push(`${t.usedLeaveLabel}: ${leave.usedDays}d | ${t.unusedDaysLabel}: ${leave.unusedStatutoryDays}d`);
+      lines.push(`${t.leaveResultLabel}: ${formatNtd(leave.cashOutAmount)}`);
+    } else if (sev.valid) {
+      lines.push(`${t.tabSeverance}: ${sev.tenure.startDate} → ${sev.tenure.endDate} (${formatTenure(t, sev.tenure)})`);
+      lines.push(`${t.avgWageLabel}: ${formatNtd(sev.avgMonthlyWage)} | ${t.baseMonthsLabel}: ${sev.baseMonths.toFixed(4)}`);
+      lines.push(`${t.severancePayLabel}: ${formatNtd(sev.severancePay)}`);
+      lines.push(`${t.statutoryNoticeLabel}: ${sev.statutoryNoticeDays}d (${t.actualNoticeLabel}: ${sev.actualNoticeDays}d) → ${t.shortNoticeLabel}: ${formatNtd(sev.noticePay)}`);
+      lines.push(`${t.combinedTotalLabel}: ${formatNtd(combinedTotal)}`);
+    }
+    lines.push('---');
+    lines.push(t.disclaimer);
+    return lines;
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  el('copySummaryBtn').onclick = async () => {
+    const text = buildAuditReportLines().join('\n');
+    await copyTextSafe(text);
+    showToast((messages[currentLang] || messages.en).toastCopied, 1800);
+  };
+
+  function wrapCanvasLines(ctx, text, maxWidth) {
+    const words = text.split(/(?<=[\s,，。．·])|\s+/);
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      const next = current + w;
+      if (ctx.measureText(next).width > maxWidth && current) {
+        lines.push(current.trim());
+        current = w.trimStart();
+      } else {
+        current = next;
+      }
+    }
+    if (current.trim()) lines.push(current.trim());
+    return lines;
+  }
+
+  el('exportCardBtn').onclick = async () => {
+    const t = messages[currentLang] || messages.en;
+    const lines = buildAuditReportLines();
+    const width = 1080;
+    const pad = 64;
+    const innerW = width - pad * 2;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.font = '500 28px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    const bodyLines = [];
+    for (let i = 1; i < lines.length - 1; i++) {
+      if (lines[i] === '---') { bodyLines.push({ sep: true }); continue; }
+      for (const wrapped of wrapCanvasLines(ctx, lines[i], innerW - 48)) {
+        bodyLines.push({ text: wrapped });
+      }
+    }
+    ctx.font = '400 22px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    const discLines = wrapCanvasLines(ctx, lines[lines.length - 1], innerW - 48);
+
+    const height = Math.max(620, 220 + bodyLines.length * 44 + discLines.length * 32 + 90);
+    canvas.width = width;
+    canvas.height = height;
+
+    // Paper background & Muji card
+    ctx.fillStyle = '#f5f3ec';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#fffef9';
+    ctx.strokeStyle = '#d8d5c9';
+    ctx.lineWidth = 2;
+    ctx.fillRect(pad, pad, innerW, height - pad * 2);
+    ctx.strokeRect(pad, pad, innerW, height - pad * 2);
+
+    // Accent bar
+    ctx.fillStyle = '#345747';
+    ctx.fillRect(pad, pad, innerW, 18);
+
+    // Header
+    ctx.fillStyle = '#2c382f';
+    ctx.font = '700 36px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(lines[0], pad + 32, pad + 78);
+
+    let y = pad + 132;
+    for (const item of bodyLines) {
+      if (item.sep) {
+        ctx.strokeStyle = '#e2e0d6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pad + 32, y - 14);
+        ctx.lineTo(width - pad - 32, y - 14);
+        ctx.stroke();
+        y += 16;
+        continue;
+      }
+      ctx.fillStyle = '#2c382f';
+      ctx.font = '500 28px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(item.text, pad + 32, y);
+      y += 44;
+    }
+
+    y += 18;
+    ctx.fillStyle = '#5a665d';
+    ctx.font = '400 22px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    for (const dLine of discLines) {
+      ctx.fillText(dLine, pad + 32, y);
+      y += 32;
+    }
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `tw-labor-audit-${state.activeTab}-${todayIso()}.png`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(t.toastExported, 2000);
+    }, 'image/png');
+  };
+
+  syncInputsFromState();
+  translate();
+})();

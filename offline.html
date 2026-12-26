@@ -1,0 +1,2513 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Taiwan Labor Law Pay &amp; Severance Audit — 100% offline calculator for overtime pay, anniversary vs calendar annual leave, new-system severance, and notice period.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TW Labor Pay Audit">
+  <meta property="og:description" content="Audit Taiwan overtime pay (1.34/1.67/2.67 &amp; holidays), annual leave cash-out, and new-system severance + notice period with an exportable check card.">
+  <title>TW Labor Audit</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #2c382f;
+  --muted: #5a665d;
+  --accent: #345747;
+  --accent-ink: #ffffff;
+  --danger: #8c2f27;
+  --danger-bg: #f8ecea;
+  --line: #e2e0d6;
+  --chip: #eae7dd;
+  --radius: 12px;
+  --tap-min: 44px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+:root { --top-gap: 40px; }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px; }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 48rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.brand strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.version-line {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.version-line small {
+  font-size: inherit;
+}
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--chip);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active { filter: brightness(0.92); }
+:focus-visible { outline: 3px solid #246454; outline-offset: 2px; }
+
+#help {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.utility-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.region-pill {
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 11px;
+  line-height: 1.35;
+}
+
+.quick-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pill-btn {
+  min-height: var(--tap-min);
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ghost-danger {
+  color: var(--danger);
+  border-color: #dec8c5;
+  background: var(--surface);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--chip);
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.tabs button {
+  background: transparent;
+  min-height: var(--tap-min);
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.94rem;
+  padding: 8px 6px;
+  color: var(--muted);
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #00000014;
+}
+
+.panel[hidden] { display: none; }
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.result-card {
+  border-color: #cdd6cf;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.seg-group {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--chip);
+  padding: 3px;
+  border-radius: 11px;
+}
+
+.seg-group.full {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 100%;
+}
+
+.seg-btn {
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  font-size: 0.88rem;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px #00000012;
+}
+
+.wage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field-group, .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field > span, .field > label, .field-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.inline-field {
+  margin-top: 4px;
+}
+
+input[type="number"], input[type="date"], select {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 8px 11px;
+  border: 1px solid #d4d1c5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.derived-box {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.derived-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.derived-box output {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.derived-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.chip-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hour-chip {
+  min-height: var(--tap-min);
+  padding: 6px 4px;
+  font-size: 0.88rem;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.result-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.result-label {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.hero-num {
+  display: block;
+  font-size: clamp(1.75rem, 5vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent);
+}
+
+.sub-hero {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.breakdown-list, .log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.breakdown-list li, .log-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.log-item-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.log-item-meta small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.log-item-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.log-remove {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+
+.diff-row.underpaid {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metric-cell {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metric-cell span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.metric-cell strong {
+  font-size: 1.02rem;
+  overflow-wrap: anywhere;
+}
+
+.highlight-cell {
+  background: #eaf0ec;
+}
+
+.table-card {
+  gap: 8px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+th.num, td.num {
+  text-align: end;
+}
+
+.warn-note {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.86rem;
+}
+
+.muted-note, .field-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.export-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 10px;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.secondary-btn {
+  background: var(--surface);
+  border: 1px solid #cfcdc1;
+  font-weight: 600;
+}
+
+.disclaimer {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop { background: #262d294d; }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dialog-lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.dialog-lang label { font-size: 0.9rem; font-weight: 600; }
+#language {
+  width: auto;
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+}
+
+h2 { margin: 0; }
+h3 { margin: 1.1rem 0 0.25rem; font-size: 0.98rem; }
+dialog p { margin-top: 0.25rem; font-size: 0.92rem; line-height: 1.55; }
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none; }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: 0.92rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; }
+footer a, summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#update[hidden] { display: none; }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--chip); overflow-wrap: anywhere; margin-top: 0.75rem; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.94rem; }
+#offline { overflow-wrap: anywhere; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.94rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--line); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 20px #0003;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+#toast:popover-open, #toast.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#toast:not(:popover-open):not(.show) {
+  display: none;
+}
+
+#toastUndoBtn {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff24;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .wage-grid, .two-col, .three-col, .export-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main id="appMain">
+    <header class="topbar">
+      <div class="brand">
+        <strong data-text="appTitle">TW Labor Audit</strong>
+        <span class="version-line" dir="ltr"><small id="version"></small><span class="byline"> · Beta by TaiOne</span></span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div class="utility-bar">
+      <span class="region-pill" data-text="regionPill">Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr</span>
+      <div class="quick-actions">
+        <button id="sampleBtn" type="button" class="pill-btn" data-text="loadSample">Load sample</button>
+        <button id="resetBtn" type="button" class="pill-btn ghost-danger" data-text="reset">Reset</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Audit modes">
+      <button id="tabOvertime" type="button" role="tab" aria-selected="true" aria-controls="panelOvertime" data-text="tabOvertime">Overtime</button>
+      <button id="tabLeave" type="button" role="tab" aria-selected="false" aria-controls="panelLeave" data-text="tabLeave">Annual leave</button>
+      <button id="tabSeverance" type="button" role="tab" aria-selected="false" aria-controls="panelSeverance" data-text="tabSeverance">Severance</button>
+    </nav>
+
+    <section class="card wage-card" aria-labelledby="wageHeading">
+      <div class="card-head">
+        <h2 id="wageHeading" class="card-title" data-text="wageSection">Wage basis</h2>
+        <div class="seg-group" role="group" aria-label="Pay type">
+          <button id="payMonthly" type="button" class="seg-btn active" aria-pressed="true" data-text="payTypeMonthly">Monthly</button>
+          <button id="payHourly" type="button" class="seg-btn" aria-pressed="false" data-text="payTypeHourly">Hourly</button>
+        </div>
+      </div>
+      <div class="wage-grid">
+        <label class="field" for="wageInput">
+          <span id="wageInputLabel" data-text="monthlyWageLabel">Regular monthly wage (NT$)</span>
+          <input id="wageInput" type="number" inputmode="decimal" min="0" step="100" value="36000">
+        </label>
+        <div class="derived-box">
+          <span class="derived-label" data-text="derivedHourly">Hourly rate</span>
+          <output id="derivedHourlyVal" class="mono" dir="ltr">NT$150.00</output>
+          <span class="derived-sub mono" id="derivedDailyVal" dir="ltr">NT$1,200.00</span>
+        </div>
+      </div>
+      <p id="minWageWarn" class="warn-note" hidden></p>
+    </section>
+
+    <section id="panelOvertime" class="panel" role="tabpanel" aria-labelledby="tabOvertime">
+      <div class="card">
+        <div class="field-group">
+          <span class="field-label" data-text="dayTypeLabel">Day type</span>
+          <div class="seg-group full" role="group" aria-label="Day type">
+            <button id="dayWeekday" type="button" class="seg-btn active" aria-pressed="true" data-text="dayWeekday">Weekday OT</button>
+            <button id="dayRestday" type="button" class="seg-btn" aria-pressed="false" data-text="dayRestday">Rest day</button>
+            <button id="dayHoliday" type="button" class="seg-btn" aria-pressed="false" data-text="dayHoliday">Holiday</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="otHours" data-text="hoursLabel">Overtime hours</label>
+            <input id="otHours" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="2">
+            <div class="chip-row" aria-label="Quick hours">
+              <button type="button" class="hour-chip" data-hours="1">1h</button>
+              <button type="button" class="hour-chip" data-hours="2">2h</button>
+              <button type="button" class="hour-chip" data-hours="4">4h</button>
+              <button type="button" class="hour-chip" data-hours="8">8h</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label" data-text="multModeLabel">Rate rule</span>
+            <div class="seg-group full" role="group" aria-label="Rate rule">
+              <button id="multDecimal" type="button" class="seg-btn active" aria-pressed="true" data-text="multDecimal">1.34 / 1.67 / 2.67</button>
+              <button id="multExact" type="button" class="seg-btn" aria-pressed="false" data-text="multExact">4/3 · 5/3 · 8/3</button>
+            </div>
+            <label class="field inline-field" for="paidAmount">
+              <span data-text="paidAmountLabel">Actual paid (optional, NT$)</span>
+              <input id="paidAmount" type="number" inputmode="decimal" min="0" step="1" placeholder="—">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="otResultLabel">Statutory overtime pay</span>
+            <output id="otResultValue" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+          <button id="addLogBtn" type="button" class="secondary-btn" data-text="addEntry">Add to monthly log</button>
+        </div>
+        <p id="dailyLimitWarn" class="warn-note" hidden data-text="dailyLimitWarn">Exceeds 12h daily statutory cap (Art. 32).</p>
+        <ul id="otBreakdown" class="breakdown-list"></ul>
+        <div id="otShortfallRow" class="diff-row" hidden>
+          <span data-text="shortfallLabel">Difference vs paid</span>
+          <strong id="otShortfallVal" class="mono" dir="ltr"></strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="card-title" data-text="logTotalLabel">Monthly log total</span>
+            <output id="logTotalVal" class="sub-hero mono" dir="ltr">NT$0</output>
+          </div>
+          <button id="clearLogBtn" type="button" class="pill-btn ghost-danger" data-text="clearLog" hidden>Clear log</button>
+        </div>
+        <p id="otLogEmpty" class="muted-note" data-text="logEmpty"></p>
+        <ul id="otLogList" class="log-list"></ul>
+      </div>
+    </section>
+
+    <section id="panelLeave" class="panel" role="tabpanel" aria-labelledby="tabLeave" hidden>
+      <div class="card">
+        <div class="three-col">
+          <label class="field" for="leaveStartDate">
+            <span data-text="startDateLabel">Hire date</span>
+            <input id="leaveStartDate" type="date" value="2024-03-15">
+          </label>
+          <label class="field" for="leaveEndDate">
+            <span data-text="endDateLabel">Settlement / separation date</span>
+            <input id="leaveEndDate" type="date" value="2026-12-26">
+          </label>
+          <label class="field" for="leaveUsedDays">
+            <span data-text="usedLeaveLabel">Leave already taken (days)</span>
+            <input id="leaveUsedDays" type="number" inputmode="decimal" min="0" step="0.5" value="7">
+          </label>
+        </div>
+        <p id="leaveDateError" class="warn-note" hidden data-text="dateError"></p>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="leaveResultLabel">Unused leave cash-out</span>
+            <output id="leaveCashOutVal" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <span data-text="anniversaryTotalLabel">Anniversary statutory total</span>
+            <strong id="anniversaryTotalVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="calendarTotalLabel">Calendar-year prorated sum</span>
+            <strong id="calendarTotalVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="unusedDaysLabel">Unused statutory days</span>
+            <strong id="unusedDaysVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="topUpLabel">Calendar vs anniversary gap</span>
+            <strong id="topUpDaysVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+        </div>
+        <p id="nextMilestoneNote" class="muted-note"></p>
+      </div>
+
+      <div class="two-col tables-row">
+        <div class="card table-card">
+          <h3 class="card-title" data-text="anniversaryTotalLabel">Anniversary statutory total</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-text="milestoneCol">Milestone</th>
+                  <th data-text="dateCol">Grant date</th>
+                  <th class="num" data-text="daysCol">Days</th>
+                </tr>
+              </thead>
+              <tbody id="anniversaryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card table-card">
+          <h3 class="card-title" data-text="calendarTotalLabel">Calendar-year prorated sum</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-text="yearCol">Year</th>
+                  <th class="num" data-text="calDaysCol">Calendar days</th>
+                </tr>
+              </thead>
+              <tbody id="calendarTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelSeverance" class="panel" role="tabpanel" aria-labelledby="tabSeverance" hidden>
+      <div class="card">
+        <div class="two-col">
+          <label class="field" for="sevStartDate">
+            <span data-text="startDateLabel">Hire date</span>
+            <input id="sevStartDate" type="date" value="2024-03-15">
+          </label>
+          <label class="field" for="sevEndDate">
+            <span data-text="endDateLabel">Settlement / separation date</span>
+            <input id="sevEndDate" type="date" value="2026-12-26">
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field" for="sevAvgWage">
+            <span data-text="avgWageLabel">6-mo avg monthly wage (NT$)</span>
+            <input id="sevAvgWage" type="number" inputmode="decimal" min="0" step="100" value="36000">
+            <small class="field-hint" data-text="avgWageHint"></small>
+          </label>
+          <label class="field" for="sevNoticeDate">
+            <span data-text="noticeDateLabel">Employer notice date</span>
+            <input id="sevNoticeDate" type="date" value="2026-12-26">
+            <small class="field-hint" id="actualNoticeReadout"></small>
+          </label>
+        </div>
+        <p id="sevDateError" class="warn-note" hidden data-text="dateError"></p>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="severanceResultLabel">Severance + notice pay</span>
+            <output id="sevTotalVal" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <span data-text="tenureLabel">Recognized tenure</span>
+            <strong id="sevTenureVal" class="mono" dir="ltr">—</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="baseMonthsLabel">Severance base (max 6 mo)</span>
+            <strong id="sevBaseVal" class="mono" dir="ltr">0</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="severancePayLabel">New-system severance</span>
+            <strong id="sevPayVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="statutoryNoticeLabel">Statutory notice</span>
+            <strong id="sevNoticeStatVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="shortNoticeLabel">Short-notice pay</span>
+            <strong id="sevNoticePayVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+          <div class="metric-cell highlight-cell">
+            <span data-text="combinedTotalLabel">Combined separation audit</span>
+            <strong id="sevCombinedVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+        </div>
+        <p class="muted-note" data-text="combinedHint"></p>
+        <p class="muted-note" data-text="jobSearchHint"></p>
+      </div>
+    </section>
+
+    <div class="export-bar">
+      <button id="copySummaryBtn" type="button" class="secondary-btn" data-text="copySummary">Copy summary</button>
+      <button id="exportCardBtn" type="button" class="primary-btn" data-text="exportCard">Export PNG card</button>
+    </div>
+
+    <p class="disclaimer" data-text="disclaimer"></p>
+    <p id="errorFallback" class="warn-note" hidden></p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-lang">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <h3 data-text="helpRegionTitle">Applicable Region &amp; Disclaimer</h3>
+    <p data-text="helpRegionBody"></p>
+
+    <h3 data-text="helpGuideTitle">How to Audit</h3>
+    <p data-text="helpGuideOvertime"></p>
+    <p data-text="helpGuideLeave"></p>
+    <p data-text="helpGuideSeverance"></p>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=tw-labor-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Class (A) Taiwan-specific regional app: Beta UI provides zh-TW (local) + en,
+// with safe fallback to en for non-TW locales. Public directory uses 18 locales.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "TW Labor Audit",
+    "language": "Language",
+    "auto": "Auto",
+    "help": "Help",
+    "close": "Close",
+    "regionPill": "Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr",
+    "loadSample": "Load sample",
+    "reset": "Reset",
+    "tabOvertime": "Overtime",
+    "tabLeave": "Annual leave",
+    "tabSeverance": "Severance",
+    "wageSection": "Wage basis",
+    "payTypeMonthly": "Monthly",
+    "payTypeHourly": "Hourly",
+    "monthlyWageLabel": "Regular monthly wage (NT$)",
+    "hourlyWageLabel": "Hourly wage (NT$)",
+    "derivedHourly": "Hourly rate",
+    "derivedDaily": "Daily rate (÷30)",
+    "minWageWarnMonthly": "Below 2026 statutory min monthly wage (NT$29,500).",
+    "minWageWarnHourly": "Below 2026 statutory min hourly wage (NT$196).",
+    "dayTypeLabel": "Day type",
+    "dayWeekday": "Weekday OT",
+    "dayRestday": "Rest day",
+    "dayHoliday": "Holiday",
+    "hoursLabel": "Overtime hours",
+    "multModeLabel": "Rate rule",
+    "multDecimal": "1.34 / 1.67 / 2.67",
+    "multExact": "4/3 · 5/3 · 8/3",
+    "paidAmountLabel": "Actual paid (optional, NT$)",
+    "addEntry": "Add to monthly log",
+    "clearLog": "Clear log",
+    "otResultLabel": "Statutory overtime pay",
+    "logTotalLabel": "Monthly log total",
+    "shortfallLabel": "Difference vs paid",
+    "shortfallUnder": "Underpaid by NT$",
+    "shortfallOk": "Matches or exceeds statutory (+NT$",
+    "dailyLimitWarn": "Exceeds 12h daily statutory cap (Art. 32).",
+    "tierWeekday1": "First 2h (×{rate})",
+    "tierWeekday2": "Hours 2–4 (×{rate})",
+    "tierWeekdayOver": "Over 4h (×{rate})",
+    "tierRest1": "First 2h (×{rate})",
+    "tierRest2": "Hours 2–8 (×{rate})",
+    "tierRest3": "Hours 8–12 (×{rate})",
+    "tierRestOver": "Over 12h (×{rate})",
+    "tierHolidayDay": "Within 8h (+1 day / 8h)",
+    "tierHolidayHourly": "Within 8h (×2.00)",
+    "tierHoliday1": "Hours 8–10 (×{rate})",
+    "tierHoliday2": "Hours 10–12 (×{rate})",
+    "tierHolidayOver": "Over 12h (×{rate})",
+    "logEmpty": "No entries logged yet. Adjust inputs above for live single-day check, or tap “Add to monthly log” to accumulate.",
+    "startDateLabel": "Hire date",
+    "endDateLabel": "Settlement / separation date",
+    "usedLeaveLabel": "Leave already taken (days)",
+    "leaveResultLabel": "Unused leave cash-out",
+    "anniversaryTotalLabel": "Anniversary statutory total",
+    "calendarTotalLabel": "Calendar-year prorated sum",
+    "unusedDaysLabel": "Unused statutory days",
+    "topUpLabel": "Calendar vs anniversary gap",
+    "nextMilestoneLabel": "Next statutory grant",
+    "yearCol": "Year",
+    "calDaysCol": "Calendar days",
+    "milestoneCol": "Milestone",
+    "dateCol": "Grant date",
+    "daysCol": "Days",
+    "avgWageLabel": "6-mo avg monthly wage (NT$)",
+    "avgWageHint": "Includes base pay, fixed allowances, and last 6 months' overtime ÷ 6.",
+    "noticeDateLabel": "Employer notice date",
+    "actualNoticeLabel": "Actual notice given (days)",
+    "severanceResultLabel": "Severance + notice pay",
+    "tenureLabel": "Recognized tenure",
+    "baseMonthsLabel": "Severance base (max 6 mo)",
+    "severancePayLabel": "New-system severance",
+    "statutoryNoticeLabel": "Statutory notice",
+    "shortNoticeLabel": "Short-notice pay",
+    "combinedTotalLabel": "Combined separation audit",
+    "combinedHint": "Severance + short-notice + unused leave cash-out + logged OT",
+    "jobSearchHint": "Paid job-search leave during notice: 2 days/week. Request an involuntary separation certificate; pay due within 30 days.",
+    "dateError": "Settlement date must be on or after hire date.",
+    "copySummary": "Copy summary",
+    "exportCard": "Export PNG card",
+    "toastCopied": "Audit summary copied",
+    "toastExported": "Check card PNG downloaded",
+    "toastSample": "Sample loaded",
+    "toastReset": "Inputs cleared",
+    "undo": "Undo",
+    "toastRestored": "Previous values restored",
+    "disclaimer": "For local calculation reference only; not formal legal or tax advice. Based on Taiwan Labor Standards Act (Arts. 16, 24, 38, 39), Labor Pension Act (Art. 12), and 2026 minimum wage (NT$29,500/mo, NT$196/hr).",
+    "helpRegionTitle": "Applicable Region & Disclaimer",
+    "helpRegionBody": "Built specifically for Taiwan (TW) Labor Standards Act & Labor Pension New System. All calculations run 100% locally in your browser; salary inputs never leave your device. For local reference only, not formal legal advice.",
+    "helpGuideTitle": "How to Audit",
+    "helpGuideOvertime": "Overtime (Art. 24 & 39): Select Monthly (wage ÷ 240) or Hourly, choose Weekday, Rest Day, or Holiday, and switch between 1.34/1.67/2.67 and exact 4/3·5/3·8/3 fractions. Add entries to audit a full month against your payslip.",
+    "helpGuideLeave": "Annual Leave (Art. 38): Compares statutory Anniversary grants (6m=3d, 1y=7d, 2y=10d, 3–4y=14d, 5–9y=15d, 10y+=16–30d) against Calendar-year prorated totals and computes unused leave cash-out.",
+    "helpGuideSeverance": "Severance & Notice (LPA Art. 12 & LSA Art. 16): Computes 0.5 month per service year (prorated, capped at 6 months), statutory notice (10/20/30 days), short-notice pay, and exports a PNG check card.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "directoryLink": "Explore more apps by TaiOne ↗",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "errorFallback": "Something went wrong. You can reload or reset saved inputs."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "勞基法驗算",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "regionPill": "適用台灣《勞基法》· 2026 基本工資 月薪 NT$29,500／時薪 NT$196",
+    "loadSample": "載入範例",
+    "reset": "重設",
+    "tabOvertime": "加班費",
+    "tabLeave": "特休換算",
+    "tabSeverance": "資遣＋預告",
+    "wageSection": "工資基準",
+    "payTypeMonthly": "月薪制",
+    "payTypeHourly": "時薪制",
+    "monthlyWageLabel": "約定月薪（含固定津貼，NT$）",
+    "hourlyWageLabel": "時薪（NT$）",
+    "derivedHourly": "平日每小時工資額",
+    "derivedDaily": "一日工資（÷30）",
+    "minWageWarnMonthly": "低於 2026 年法定最低月薪（NT$29,500）。",
+    "minWageWarnHourly": "低於 2026 年法定最低時薪（NT$196）。",
+    "dayTypeLabel": "出勤日別",
+    "dayWeekday": "平日延長",
+    "dayRestday": "休息日",
+    "dayHoliday": "國定假日",
+    "hoursLabel": "加班時數（小時）",
+    "multModeLabel": "倍率基準",
+    "multDecimal": "1.34 / 1.67 / 2.67",
+    "multExact": "4/3 · 5/3 · 8/3",
+    "paidAmountLabel": "實領金額核對（選填，NT$）",
+    "addEntry": "加入本月明細",
+    "clearLog": "清空明細",
+    "otResultLabel": "法定應領加班費",
+    "logTotalLabel": "本月累計明細",
+    "shortfallLabel": "與實領差額",
+    "shortfallUnder": "短少 NT$",
+    "shortfallOk": "符合或高於法定（+NT$",
+    "dailyLimitWarn": "已超過單日法定總工時上限 12 小時（第 32 條）。",
+    "tierWeekday1": "前 2 小時（×{rate}）",
+    "tierWeekday2": "第 3–4 小時（×{rate}）",
+    "tierWeekdayOver": "逾 4 小時（×{rate}）",
+    "tierRest1": "前 2 小時（×{rate}）",
+    "tierRest2": "第 3–8 小時（×{rate}）",
+    "tierRest3": "第 9–12 小時（×{rate}）",
+    "tierRestOver": "逾 12 小時（×{rate}）",
+    "tierHolidayDay": "8 小時內加發 1 日（×8h）",
+    "tierHolidayHourly": "8 小時內（×2.00）",
+    "tierHoliday1": "第 9–10 小時（×{rate}）",
+    "tierHoliday2": "第 11–12 小時（×{rate}）",
+    "tierHolidayOver": "逾 12 小時（×{rate}）",
+    "logEmpty": "尚未加入明細。上方可即時試算單筆，或點「加入本月明細」累計整月薪資單。",
+    "startDateLabel": "到職日",
+    "endDateLabel": "結算日／最後工作日",
+    "usedLeaveLabel": "累計已休天數",
+    "leaveResultLabel": "未休特休折現參考",
+    "anniversaryTotalLabel": "週年制累計法定天數",
+    "calendarTotalLabel": "曆年制逐年折算合計",
+    "unusedDaysLabel": "剩餘未休法定天數",
+    "topUpLabel": "曆年制與週年制差額",
+    "nextMilestoneLabel": "下次法定給假",
+    "yearCol": "曆年",
+    "calDaysCol": "曆年折算",
+    "milestoneCol": "年資節點",
+    "dateCol": "給假日",
+    "daysCol": "天數",
+    "avgWageLabel": "離職前 6 個月平均工資（NT$）",
+    "avgWageHint": "含本薪、固定津貼及離職前 6 個月內加班費總額 ÷ 6。",
+    "noticeDateLabel": "雇主告知／預告日",
+    "actualNoticeLabel": "實際預告天數",
+    "severanceResultLabel": "資遣費＋預告工資",
+    "tenureLabel": "核計年資",
+    "baseMonthsLabel": "新制資遣基數（上限 6 個月）",
+    "severancePayLabel": "新制資遣費",
+    "statutoryNoticeLabel": "法定預告期間",
+    "shortNoticeLabel": "未足預告工資",
+    "combinedTotalLabel": "離職權益總結算參考",
+    "combinedHint": "資遣費＋預告工資＋未休特休折現＋明細加班費",
+    "jobSearchHint": "預告期間每週享有 2 日有薪謀職假；資遣應開立非自願離職證明書，資遣費須於離職後 30 日內發給。",
+    "dateError": "結算／離職日不得早於到職日。",
+    "copySummary": "複製對帳摘要",
+    "exportCard": "匯出核對圖卡 PNG",
+    "toastCopied": "已複製驗算摘要",
+    "toastExported": "已下載核對圖卡 PNG",
+    "toastSample": "已載入範例數據",
+    "toastReset": "已清除輸入",
+    "undo": "復原",
+    "toastRestored": "已恢復原輸入",
+    "disclaimer": "僅供本機試算參考，非正式法律／稅務意見。依據《勞動基準法》（第 16、24、38、39 條）、《勞工退休金條例》（第 12 條）及 2026 年最低工資（月薪 NT$29,500、時薪 NT$196）。",
+    "helpRegionTitle": "適用地區與免責聲明",
+    "helpRegionBody": "本工具專為中華民國（台灣）《勞動基準法》與勞退新制設計。所有試算 100% 於本機瀏覽器執行，薪資與日期絕不上傳伺服器。試算結果僅供核對參考，非正式法律意見。",
+    "helpGuideTitle": "驗算說明",
+    "helpGuideOvertime": "加班費（第 24、39 條）：切換月薪制（÷ 240）或時薪制，選平日／休息日／國定假日與 1.34/1.67/2.67 或精確分數 4/3·5/3·8/3，可即時試算並累計多筆對帳。",
+    "helpGuideLeave": "特休換算（第 38 條）：同時呈現週年制法定給假（滿半年 3 天、滿 1 年 7 天、2 年 10 天、3–4 年 14 天、5–9 年 15 天、10 年起逐年加 1 天至 30 天）與曆年制逐年折算，並換算未休工資。",
+    "helpGuideSeverance": "資遣費與預告期間（勞退條例第 12 條、勞基法第 16 條）：計算每滿 1 年 0.5 個月（按比例計、上限 6 個月）、10/20/30 日預告工資，並可匯出核對圖卡 PNG。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "directoryLink": "查看 TaiOne 的其他應用程式 ↗",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "errorFallback": "發生非預期錯誤，請重新載入或重設資料。"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant') || parts.some(part => ['tw', 'hk', 'mo'].includes(part))) return 'zh-TW';
+    return;
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Taiwan Labor Standards Act (Arts. 16, 24, 38, 39) & Labor Pension Act (Art. 12)
+// Pure calculation engine — zero DOM dependencies, deterministic UTC date math.
+(function (root) {
+  const TW_LABOR_2026 = Object.freeze({
+    year: 2026,
+    rocYear: 115,
+    effectiveDate: '2026-01-01',
+    minMonthlyWage: 29500,
+    minHourlyWage: 196,
+    monthDays: 30,
+    dailyHours: 8,
+    monthHours: 240,
+    maxSeveranceMonths: 6
+  });
+
+  function roundMoneyCeil(amount) {
+    if (!Number.isFinite(amount) || amount <= 0) return 0;
+    return Math.ceil(amount - 1e-9);
+  }
+
+  function round2(n) {
+    return Math.round((n + 1e-12) * 100) / 100;
+  }
+
+  function round4(n) {
+    return Math.round((n + 1e-12) * 10000) / 10000;
+  }
+
+  function calcHourlyRate(input) {
+    const payType = input?.payType === 'hourly' ? 'hourly' : 'monthly';
+    const monthlyWage = Math.max(0, Number(input?.monthlyWage) || 0);
+    const hourlyInput = Math.max(0, Number(input?.hourlyWage) || 0);
+
+    if (payType === 'hourly') {
+      return {
+        payType,
+        baseInput: hourlyInput,
+        hourlyRate: hourlyInput,
+        dailyRate: hourlyInput * TW_LABOR_2026.dailyHours,
+        belowMinimum: hourlyInput > 0 && hourlyInput < TW_LABOR_2026.minHourlyWage,
+        minimumAmount: TW_LABOR_2026.minHourlyWage
+      };
+    }
+
+    const hourlyRate = monthlyWage / TW_LABOR_2026.monthHours;
+    return {
+      payType,
+      baseInput: monthlyWage,
+      hourlyRate,
+      dailyRate: monthlyWage / TW_LABOR_2026.monthDays,
+      belowMinimum: monthlyWage > 0 && monthlyWage < TW_LABOR_2026.minMonthlyWage,
+      minimumAmount: TW_LABOR_2026.minMonthlyWage
+    };
+  }
+
+  function getMultipliers(mode) {
+    if (mode === 'exact') {
+      return {
+        mode: 'exact',
+        m1: 4 / 3,
+        m2: 5 / 3,
+        m3: 8 / 3,
+        labels: { m1: '4/3', m2: '5/3', m3: '8/3' }
+      };
+    }
+    return {
+      mode: 'decimal',
+      m1: 1.34,
+      m2: 1.67,
+      m3: 2.67,
+      labels: { m1: '1.34', m2: '1.67', m3: '2.67' }
+    };
+  }
+
+  function calcOvertimeEntry(params) {
+    const rateInfo = calcHourlyRate(params);
+    const hours = Math.max(0, Math.min(24, Number(params?.hours) || 0));
+    const dayType = ['weekday', 'restday', 'holiday'].includes(params?.dayType) ? params.dayType : 'weekday';
+    const mult = getMultipliers(params?.multiplierMode);
+    const h = rateInfo.hourlyRate;
+    const tiers = [];
+    let rawPay = 0;
+    let exceedsDailyLimit = false;
+
+    if (hours > 0 && h > 0) {
+      if (dayType === 'weekday') {
+        const h1 = Math.min(hours, 2);
+        const h2 = Math.max(0, Math.min(hours - 2, 2));
+        const hOver = Math.max(0, hours - 4);
+        if (h1 > 0) tiers.push({ tier: 'weekday_t1', hours: h1, rate: mult.m1, rateLabel: mult.labels.m1, amount: h * mult.m1 * h1 });
+        if (h2 > 0) tiers.push({ tier: 'weekday_t2', hours: h2, rate: mult.m2, rateLabel: mult.labels.m2, amount: h * mult.m2 * h2 });
+        if (hOver > 0) {
+          exceedsDailyLimit = true;
+          tiers.push({ tier: 'weekday_over4', hours: hOver, rate: mult.m2, rateLabel: mult.labels.m2, amount: h * mult.m2 * hOver });
+        }
+      } else if (dayType === 'restday') {
+        const h1 = Math.min(hours, 2);
+        const h2 = Math.max(0, Math.min(hours - 2, 6));
+        const h3 = Math.max(0, Math.min(hours - 8, 4));
+        const hOver = Math.max(0, hours - 12);
+        if (h1 > 0) tiers.push({ tier: 'restday_t1', hours: h1, rate: mult.m1, rateLabel: mult.labels.m1, amount: h * mult.m1 * h1 });
+        if (h2 > 0) tiers.push({ tier: 'restday_t2', hours: h2, rate: mult.m2, rateLabel: mult.labels.m2, amount: h * mult.m2 * h2 });
+        if (h3 > 0) tiers.push({ tier: 'restday_t3', hours: h3, rate: mult.m3, rateLabel: mult.labels.m3, amount: h * mult.m3 * h3 });
+        if (hOver > 0) {
+          exceedsDailyLimit = true;
+          tiers.push({ tier: 'restday_over12', hours: hOver, rate: mult.m3, rateLabel: mult.labels.m3, amount: h * mult.m3 * hOver });
+        }
+      } else {
+        // National holiday (Art. 39): monthly workers get +1 full day (8h) even if <= 8h; hourly workers get 2x per hour up to 8h
+        if (rateInfo.payType === 'monthly') {
+          const within8 = Math.min(hours, 8);
+          tiers.push({
+            tier: 'holiday_day',
+            hours: 8,
+            workedHours: within8,
+            rate: 1,
+            rateLabel: '8h (+1d)',
+            amount: h * 8
+          });
+        } else {
+          const within8 = Math.min(hours, 8);
+          tiers.push({
+            tier: 'holiday_hourly',
+            hours: within8,
+            workedHours: within8,
+            rate: 2,
+            rateLabel: '2.00',
+            amount: h * 2 * within8
+          });
+        }
+        const h9_10 = Math.max(0, Math.min(hours - 8, 2));
+        const h11_12 = Math.max(0, Math.min(hours - 10, 2));
+        const hOver = Math.max(0, hours - 12);
+        if (h9_10 > 0) tiers.push({ tier: 'holiday_t1', hours: h9_10, rate: mult.m1, rateLabel: mult.labels.m1, amount: h * mult.m1 * h9_10 });
+        if (h11_12 > 0) tiers.push({ tier: 'holiday_t2', hours: h11_12, rate: mult.m2, rateLabel: mult.labels.m2, amount: h * mult.m2 * h11_12 });
+        if (hOver > 0) {
+          exceedsDailyLimit = true;
+          tiers.push({ tier: 'holiday_over12', hours: hOver, rate: mult.m2, rateLabel: mult.labels.m2, amount: h * mult.m2 * hOver });
+        }
+      }
+      rawPay = tiers.reduce((sum, t) => sum + t.amount, 0);
+    }
+
+    return {
+      dayType,
+      hours,
+      multiplierMode: mult.mode,
+      hourlyRate: rateInfo.hourlyRate,
+      belowMinimum: rateInfo.belowMinimum,
+      minimumAmount: rateInfo.minimumAmount,
+      exceedsDailyLimit,
+      tiers,
+      rawPay,
+      totalPay: roundMoneyCeil(rawPay)
+    };
+  }
+
+  function parseIsoDate(str) {
+    if (typeof str !== 'string') return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return dt;
+  }
+
+  function formatIsoDate(dt) {
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function addUtcDays(dt, days) {
+    return new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + days));
+  }
+
+  function addUtcMonthsClamped(dt, months) {
+    const targetMonth = dt.getUTCMonth() + months;
+    const y = dt.getUTCFullYear() + Math.floor(targetMonth / 12);
+    const m = ((targetMonth % 12) + 12) % 12;
+    const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(dt.getUTCDate(), lastDay)));
+  }
+
+  function diffDays(a, b) {
+    return Math.round((b.getTime() - a.getTime()) / 86400000);
+  }
+
+  // Inclusive employment period: [startDate, endDate] -> effectiveEnd = addUtcDays(endDate, 1)
+  function calcServiceTenure(startDateStr, endDateStr) {
+    const start = parseIsoDate(startDateStr);
+    const end = parseIsoDate(endDateStr);
+    if (!start || !end) return { valid: false, error: 'invalid_date' };
+    if (end.getTime() < start.getTime()) return { valid: false, error: 'end_before_start' };
+
+    const effectiveEnd = addUtcDays(end, 1);
+    const totalDays = diffDays(start, effectiveEnd);
+
+    // Compute calendar years & months without overshoot
+    let years = 0;
+    while (addUtcMonthsClamped(start, (years + 1) * 12).getTime() <= effectiveEnd.getTime()) {
+      years++;
+    }
+    let months = 0;
+    while (addUtcMonthsClamped(start, years * 12 + months + 1).getTime() <= effectiveEnd.getTime()) {
+      months++;
+    }
+    const anchor = addUtcMonthsClamped(start, years * 12 + months);
+    const days = diffDays(anchor, effectiveEnd);
+
+    // MOL new-system tenure ratio: years + (months + days/30) / 12
+    const molDecimalYears = years + (months + days / 30) / 12;
+
+    return {
+      valid: true,
+      startDate: formatIsoDate(start),
+      endDate: formatIsoDate(end),
+      effectiveEnd: formatIsoDate(effectiveEnd),
+      totalDays,
+      years,
+      months,
+      days,
+      molDecimalYears
+    };
+  }
+
+  function statutoryDaysForYear(serviceYear) {
+    if (serviceYear === 0.5) return 3;
+    if (serviceYear === 1) return 7;
+    if (serviceYear === 2) return 10;
+    if (serviceYear === 3 || serviceYear === 4) return 14;
+    if (serviceYear >= 5 && serviceYear <= 9) return 15;
+    if (serviceYear >= 10) return Math.min(30, 15 + (serviceYear - 9));
+    return 0;
+  }
+
+  function calcAnnualLeaveAudit(params) {
+    const tenure = calcServiceTenure(params?.startDate, params?.endDate);
+    if (!tenure.valid) return { valid: false, error: tenure.error };
+
+    const start = parseIsoDate(tenure.startDate);
+    const effectiveEnd = parseIsoDate(tenure.effectiveEnd);
+    const rateInfo = calcHourlyRate(params);
+    const dailyWage = Math.max(0, Number(params?.dailyWageOverride) > 0 ? Number(params.dailyWageOverride) : rateInfo.dailyRate);
+    const usedDays = Math.max(0, Number(params?.usedDays) || 0);
+
+    // Build anniversary grants up to effectiveEnd (and peek at the next upcoming grant)
+    const grants = [];
+    const sixMonthDate = addUtcMonthsClamped(start, 6);
+    const oneYearDate = addUtcMonthsClamped(start, 12);
+
+    const schedule = [
+      { key: '0.5', labelYears: 0.5, start: sixMonthDate, windowEnd: oneYearDate, days: 3 }
+    ];
+    for (let y = 1; ; y++) {
+      const gStart = addUtcMonthsClamped(start, y * 12);
+      const gNext = addUtcMonthsClamped(start, (y + 1) * 12);
+      schedule.push({ key: String(y), labelYears: y, start: gStart, windowEnd: gNext, days: statutoryDaysForYear(y) });
+      if (gStart.getTime() > effectiveEnd.getTime() && y >= 1) break;
+      if (y > 60) break;
+    }
+
+    let nextMilestone = null;
+    for (const item of schedule) {
+      if (item.start.getTime() <= effectiveEnd.getTime()) {
+        grants.push({
+          key: item.key,
+          labelYears: item.labelYears,
+          grantDate: formatIsoDate(item.start),
+          periodEnd: formatIsoDate(addUtcDays(item.windowEnd, -1)),
+          days: item.days
+        });
+      } else if (!nextMilestone) {
+        nextMilestone = {
+          labelYears: item.labelYears,
+          grantDate: formatIsoDate(item.start),
+          days: item.days
+        };
+      }
+    }
+
+    const anniversaryTotalDays = grants.reduce((s, g) => s + g.days, 0);
+    const currentGrant = grants.length ? grants[grants.length - 1] : null;
+
+    // Calendar year conversion (Jan 1 - Dec 31) across each calendar year from hire year to end year
+    const startYear = start.getUTCFullYear();
+    const endYear = parseIsoDate(tenure.endDate).getUTCFullYear();
+    const calendarYears = [];
+
+    for (let y = startYear; y <= endYear; y++) {
+      const yStart = new Date(Date.UTC(y, 0, 1));
+      const yEndExcl = new Date(Date.UTC(y + 1, 0, 1));
+      let earnedInYear = 0;
+
+      for (const item of schedule) {
+        const wStart = item.start.getTime();
+        const wEnd = item.windowEnd.getTime();
+        const wTotal = wEnd - wStart;
+        if (wTotal <= 0) continue;
+        const overlapStart = Math.max(wStart, yStart.getTime());
+        const overlapEnd = Math.min(wEnd, yEndExcl.getTime());
+        if (overlapEnd > overlapStart) {
+          earnedInYear += item.days * ((overlapEnd - overlapStart) / wTotal);
+        }
+      }
+
+      // Check cumulative calendar vs anniversary as of Dec 31 of year y (or endDate for final year)
+      calendarYears.push({
+        year: y,
+        days: round2(earnedInYear),
+        rawDays: earnedInYear
+      });
+    }
+
+    const calendarFullTotalDays = round2(calendarYears.reduce((s, r) => s + r.rawDays, 0));
+    // Under LSA Art. 38 & Enforcement Rules Art. 24, employer must ensure total leave granted >= statutory anniversary entitlement at termination
+    const terminationTopUpDays = round2(Math.max(0, anniversaryTotalDays - calendarFullTotalDays));
+    const unusedStatutoryDays = round2(Math.max(0, anniversaryTotalDays - usedDays));
+    const overusedDays = round2(Math.max(0, usedDays - anniversaryTotalDays));
+    const cashOutAmount = roundMoneyCeil(unusedStatutoryDays * dailyWage);
+
+    return {
+      valid: true,
+      tenure,
+      dailyWage,
+      usedDays,
+      grants,
+      currentGrant,
+      nextMilestone,
+      anniversaryTotalDays,
+      calendarYears,
+      calendarFullTotalDays,
+      terminationTopUpDays,
+      unusedStatutoryDays,
+      overusedDays,
+      cashOutAmount
+    };
+  }
+
+  function statutoryNoticeDays(tenure) {
+    if (!tenure?.valid) return 0;
+    // < 3 months -> 0; 3m <= t < 1y -> 10; 1y <= t < 3y -> 20; >= 3y -> 30
+    const totalMonths = tenure.years * 12 + tenure.months;
+    if (tenure.years >= 3) return 30;
+    if (tenure.years >= 1) return 20;
+    if (totalMonths >= 3) return 10;
+    return 0;
+  }
+
+  function calcSeveranceAudit(params) {
+    const tenure = calcServiceTenure(params?.startDate, params?.endDate);
+    if (!tenure.valid) return { valid: false, error: tenure.error };
+
+    const avgMonthlyWage = Math.max(0, Number(params?.avgMonthlyWage) || 0);
+    const statutoryNotice = statutoryNoticeDays(tenure);
+
+    let actualNoticeDays = Math.max(0, Math.floor(Number(params?.actualNoticeDays) || 0));
+    if (params?.noticeDate) {
+      const nDate = parseIsoDate(params.noticeDate);
+      const eDate = parseIsoDate(tenure.endDate);
+      if (nDate && eDate) {
+        actualNoticeDays = Math.max(0, diffDays(nDate, eDate));
+      }
+    }
+
+    const rawBaseMonths = tenure.molDecimalYears * 0.5;
+    const capped = rawBaseMonths > TW_LABOR_2026.maxSeveranceMonths;
+    const baseMonths = Math.min(TW_LABOR_2026.maxSeveranceMonths, rawBaseMonths);
+    const rawSeverance = avgMonthlyWage * baseMonths;
+    const severancePay = roundMoneyCeil(rawSeverance);
+
+    const shortNoticeDays = Math.max(0, statutoryNotice - actualNoticeDays);
+    const dailyAvgWage = avgMonthlyWage / TW_LABOR_2026.monthDays;
+    const noticePay = roundMoneyCeil(dailyAvgWage * shortNoticeDays);
+    const jobSearchDaysPerWeek = statutoryNotice > 0 ? 2 : 0;
+
+    return {
+      valid: true,
+      tenure,
+      avgMonthlyWage,
+      dailyAvgWage,
+      rawBaseMonths: round4(rawBaseMonths),
+      baseMonths: round4(baseMonths),
+      capped,
+      severancePay,
+      statutoryNoticeDays: statutoryNotice,
+      actualNoticeDays,
+      shortNoticeDays,
+      noticePay,
+      jobSearchDaysPerWeek,
+      totalSeveranceAndNotice: severancePay + noticePay
+    };
+  }
+
+  const api = {
+    TW_LABOR_2026,
+    calcHourlyRate,
+    getMultipliers,
+    calcOvertimeEntry,
+    calcServiceTenure,
+    statutoryDaysForYear,
+    calcAnnualLeaveAudit,
+    statutoryNoticeDays,
+    calcSeveranceAudit,
+    roundMoneyCeil,
+    round2,
+    round4
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.LaborEngine = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+'use strict';
+
+(function () {
+  const el = id => document.getElementById(id);
+  const storageLangKey = 'tw-labor-audit.language';
+  const storageStateKey = 'tw-labor-audit.state.v1';
+
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  const toast = el('toast');
+  const toastText = el('toastText');
+  const toastUndoBtn = el('toastUndoBtn');
+
+  let toastTimer = 0;
+  let undoCallback = null;
+  let currentLang = 'en';
+
+  function showToast(message, durationMs = 2000, onUndo = null) {
+    if (!toast || !toastText) return;
+    clearTimeout(toastTimer);
+    undoCallback = typeof onUndo === 'function' ? onUndo : null;
+    toastText.textContent = String(message ?? '');
+    if (toastUndoBtn) {
+      toastUndoBtn.hidden = !undoCallback;
+    }
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      hideToast();
+    }, durationMs);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    undoCallback = null;
+    if (toastUndoBtn) toastUndoBtn.hidden = true;
+    if (!toast) return;
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }
+
+  if (toastUndoBtn) {
+    toastUndoBtn.onclick = () => {
+      const fn = undoCallback;
+      hideToast();
+      if (fn) fn();
+    };
+  }
+
+  // Global error escape hatch
+  function handleFatalError() {
+    const box = el('errorFallback');
+    if (!box) return;
+    const t = messages[currentLang] || messages.en;
+    box.textContent = t.errorFallback || 'Something went wrong. Please reload or reset.';
+    box.hidden = false;
+  }
+  window.addEventListener('error', handleFatalError);
+  window.addEventListener('unhandledrejection', handleFatalError);
+
+  function todayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function defaultState() {
+    const today = todayIso();
+    return {
+      schemaVersion: 1,
+      activeTab: 'overtime',
+      payType: 'monthly',
+      monthlyWage: 36000,
+      hourlyWage: 200,
+      dayType: 'weekday',
+      otHours: 2,
+      multiplierMode: 'decimal',
+      paidAmount: '',
+      otLog: [],
+      startDate: '2024-03-15',
+      endDate: today,
+      usedDays: 7,
+      avgWage: 36000,
+      avgWageCustom: false,
+      noticeDate: today
+    };
+  }
+
+  function sanitizeState(raw) {
+    const def = defaultState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+    const s = { ...def };
+    if (['overtime', 'leave', 'severance'].includes(raw.activeTab)) s.activeTab = raw.activeTab;
+    if (raw.payType === 'hourly' || raw.payType === 'monthly') s.payType = raw.payType;
+    if (Number.isFinite(Number(raw.monthlyWage)) && Number(raw.monthlyWage) >= 0) s.monthlyWage = Number(raw.monthlyWage);
+    if (Number.isFinite(Number(raw.hourlyWage)) && Number(raw.hourlyWage) >= 0) s.hourlyWage = Number(raw.hourlyWage);
+    if (['weekday', 'restday', 'holiday'].includes(raw.dayType)) s.dayType = raw.dayType;
+    if (Number.isFinite(Number(raw.otHours)) && Number(raw.otHours) >= 0 && Number(raw.otHours) <= 24) s.otHours = Number(raw.otHours);
+    if (raw.multiplierMode === 'exact' || raw.multiplierMode === 'decimal') s.multiplierMode = raw.multiplierMode;
+    if (raw.paidAmount !== undefined && raw.paidAmount !== null && String(raw.paidAmount).trim() !== '' && Number.isFinite(Number(raw.paidAmount))) {
+      s.paidAmount = String(Math.max(0, Number(raw.paidAmount)));
+    }
+    if (Array.isArray(raw.otLog)) {
+      s.otLog = raw.otLog.slice(0, 60).filter(item =>
+        item && typeof item === 'object' &&
+        ['weekday', 'restday', 'holiday'].includes(item.dayType) &&
+        Number.isFinite(Number(item.hours)) && Number(item.hours) > 0 &&
+        Number.isFinite(Number(item.totalPay)) && Number(item.totalPay) >= 0
+      ).map(item => ({
+        dayType: item.dayType,
+        hours: Number(item.hours),
+        multiplierMode: item.multiplierMode === 'exact' ? 'exact' : 'decimal',
+        totalPay: Math.round(Number(item.totalPay))
+      }));
+    }
+    if (typeof raw.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startDate)) s.startDate = raw.startDate;
+    if (typeof raw.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.endDate)) s.endDate = raw.endDate;
+    if (Number.isFinite(Number(raw.usedDays)) && Number(raw.usedDays) >= 0) s.usedDays = Number(raw.usedDays);
+    if (typeof raw.avgWageCustom === 'boolean') s.avgWageCustom = raw.avgWageCustom;
+    if (Number.isFinite(Number(raw.avgWage)) && Number(raw.avgWage) >= 0) s.avgWage = Number(raw.avgWage);
+    if (!s.avgWageCustom) s.avgWage = s.monthlyWage;
+    if (typeof raw.noticeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.noticeDate)) s.noticeDate = raw.noticeDate;
+    return s;
+  }
+
+  function loadState() {
+    try {
+      const text = localStorage.getItem(storageStateKey);
+      if (!text) return defaultState();
+      return sanitizeState(JSON.parse(text));
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageStateKey, JSON.stringify(state));
+    } catch {}
+  }
+
+  window.hasUnsavedWork = () => state.otLog.length > 0;
+
+  // Language setup
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(storageLangKey)); } catch {}
+  if (el('version')) el('version').textContent = RELEASE;
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+  const formatNtd = n => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const formatDec = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function translate() {
+    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    currentLang = messages[code] ? code : 'en';
+    const t = messages[currentLang];
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    document.title = t.appTitle;
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) {
+      const node = el(id);
+      if (node) node.setAttribute('aria-label', t[id]);
+    }
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (Object.hasOwn(t, key)) node.textContent = t[key];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'tw-labor-audit', v: ver, lang: currentLang });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    renderAll();
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(storageLangKey, choice);
+      else localStorage.removeItem(storageLangKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  el('help').onclick = () => dialog.showModal();
+  document.addEventListener('keydown', event => {
+    if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (dialog && !dialog.open) {
+        event.preventDefault();
+        dialog.showModal();
+      }
+    }
+  });
+
+  function syncInputsFromState() {
+    el('wageInput').value = state.payType === 'monthly' ? state.monthlyWage : state.hourlyWage;
+    el('otHours').value = state.otHours;
+    el('paidAmount').value = state.paidAmount;
+    el('leaveStartDate').value = state.startDate;
+    el('leaveEndDate').value = state.endDate;
+    el('leaveUsedDays').value = state.usedDays;
+    el('sevStartDate').value = state.startDate;
+    el('sevEndDate').value = state.endDate;
+    el('sevAvgWage').value = state.avgWage;
+    el('sevNoticeDate').value = state.noticeDate;
+  }
+
+  function setActiveTab(tab) {
+    state.activeTab = tab;
+    const map = {
+      overtime: ['tabOvertime', 'panelOvertime'],
+      leave: ['tabLeave', 'panelLeave'],
+      severance: ['tabSeverance', 'panelSeverance']
+    };
+    for (const [k, [btnId, panelId]] of Object.entries(map)) {
+      const active = k === tab;
+      el(btnId).setAttribute('aria-selected', String(active));
+      el(panelId).hidden = !active;
+    }
+    saveState();
+  }
+
+  el('tabOvertime').onclick = () => setActiveTab('overtime');
+  el('tabLeave').onclick = () => setActiveTab('leave');
+  el('tabSeverance').onclick = () => setActiveTab('severance');
+
+  function setSeg(activeId, inactiveIds) {
+    el(activeId).classList.add('active');
+    el(activeId).setAttribute('aria-pressed', 'true');
+    for (const id of inactiveIds) {
+      el(id).classList.remove('active');
+      el(id).setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  el('payMonthly').onclick = () => {
+    state.payType = 'monthly';
+    el('wageInput').value = state.monthlyWage;
+    saveState();
+    renderAll();
+  };
+  el('payHourly').onclick = () => {
+    state.payType = 'hourly';
+    el('wageInput').value = state.hourlyWage;
+    saveState();
+    renderAll();
+  };
+  el('wageInput').oninput = () => {
+    const val = Math.max(0, Number(el('wageInput').value) || 0);
+    if (state.payType === 'monthly') {
+      state.monthlyWage = val;
+      if (!state.avgWageCustom) {
+        state.avgWage = val;
+        el('sevAvgWage').value = val;
+      }
+    } else {
+      state.hourlyWage = val;
+    }
+    saveState();
+    renderAll();
+  };
+
+  el('dayWeekday').onclick = () => { state.dayType = 'weekday'; saveState(); renderAll(); };
+  el('dayRestday').onclick = () => { state.dayType = 'restday'; saveState(); renderAll(); };
+  el('dayHoliday').onclick = () => { state.dayType = 'holiday'; saveState(); renderAll(); };
+
+  el('multDecimal').onclick = () => { state.multiplierMode = 'decimal'; saveState(); renderAll(); };
+  el('multExact').onclick = () => { state.multiplierMode = 'exact'; saveState(); renderAll(); };
+
+  el('otHours').oninput = () => {
+    state.otHours = Math.max(0, Math.min(24, Number(el('otHours').value) || 0));
+    saveState();
+    renderAll();
+  };
+  for (const chip of document.querySelectorAll('.hour-chip')) {
+    chip.onclick = () => {
+      state.otHours = Number(chip.dataset.hours) || 0;
+      el('otHours').value = state.otHours;
+      saveState();
+      renderAll();
+    };
+  }
+  el('paidAmount').oninput = () => {
+    state.paidAmount = el('paidAmount').value.trim();
+    saveState();
+    renderAll();
+  };
+
+  function syncDates(start, end) {
+    state.startDate = start;
+    state.endDate = end;
+    el('leaveStartDate').value = start;
+    el('leaveEndDate').value = end;
+    el('sevStartDate').value = start;
+    el('sevEndDate').value = end;
+    saveState();
+    renderAll();
+  }
+
+  el('leaveStartDate').onchange = () => syncDates(el('leaveStartDate').value, state.endDate);
+  el('leaveEndDate').onchange = () => syncDates(state.startDate, el('leaveEndDate').value);
+  el('sevStartDate').onchange = () => syncDates(el('sevStartDate').value, state.endDate);
+  el('sevEndDate').onchange = () => syncDates(state.startDate, el('sevEndDate').value);
+
+  el('leaveUsedDays').oninput = () => {
+    state.usedDays = Math.max(0, Number(el('leaveUsedDays').value) || 0);
+    saveState();
+    renderAll();
+  };
+  el('sevAvgWage').oninput = () => {
+    state.avgWageCustom = true;
+    state.avgWage = Math.max(0, Number(el('sevAvgWage').value) || 0);
+    saveState();
+    renderAll();
+  };
+  el('sevNoticeDate').onchange = () => {
+    state.noticeDate = el('sevNoticeDate').value;
+    saveState();
+    renderAll();
+  };
+
+  function tierLabel(t, tier) {
+    const map = {
+      weekday_t1: 'tierWeekday1',
+      weekday_t2: 'tierWeekday2',
+      weekday_over4: 'tierWeekdayOver',
+      restday_t1: 'tierRest1',
+      restday_t2: 'tierRest2',
+      restday_t3: 'tierRest3',
+      restday_over12: 'tierRestOver',
+      holiday_day: 'tierHolidayDay',
+      holiday_hourly: 'tierHolidayHourly',
+      holiday_t1: 'tierHoliday1',
+      holiday_t2: 'tierHoliday2',
+      holiday_over12: 'tierHolidayOver'
+    };
+    const template = t[map[tier.tier]] || tier.tier;
+    return template.replace('{rate}', tier.rateLabel);
+  }
+
+  function dayTypeLabel(t, dayType) {
+    if (dayType === 'restday') return t.dayRestday;
+    if (dayType === 'holiday') return t.dayHoliday;
+    return t.dayWeekday;
+  }
+
+  function computeCurrentAudits() {
+    const rateInfo = LaborEngine.calcHourlyRate(state);
+    const ot = LaborEngine.calcOvertimeEntry({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      dayType: state.dayType,
+      hours: state.otHours,
+      multiplierMode: state.multiplierMode
+    });
+    const logSum = state.otLog.reduce((s, x) => s + x.totalPay, 0);
+    const leave = LaborEngine.calcAnnualLeaveAudit({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      startDate: state.startDate,
+      endDate: state.endDate,
+      usedDays: state.usedDays
+    });
+    const sev = LaborEngine.calcSeveranceAudit({
+      startDate: state.startDate,
+      endDate: state.endDate,
+      avgMonthlyWage: state.avgWage,
+      noticeDate: state.noticeDate
+    });
+    const combinedTotal = (sev.valid ? sev.totalSeveranceAndNotice : 0) +
+      (leave.valid ? leave.cashOutAmount : 0) + logSum;
+    return { rateInfo, ot, logSum, leave, sev, combinedTotal };
+  }
+
+  function formatTenure(t, tenure) {
+    if (!tenure?.valid) return '—';
+    return currentLang === 'zh-TW'
+      ? `${tenure.years} 年 ${tenure.months} 月 ${tenure.days} 日`
+      : `${tenure.years}y ${tenure.months}m ${tenure.days}d`;
+  }
+
+  function renderAll() {
+    const t = messages[currentLang] || messages.en;
+    const { rateInfo, ot, logSum, leave, sev, combinedTotal } = computeCurrentAudits();
+
+    // Active tab state
+    setActiveTab(state.activeTab);
+
+    // Wage section
+    if (state.payType === 'monthly') {
+      setSeg('payMonthly', ['payHourly']);
+      el('wageInputLabel').textContent = t.monthlyWageLabel;
+    } else {
+      setSeg('payHourly', ['payMonthly']);
+      el('wageInputLabel').textContent = t.hourlyWageLabel;
+    }
+    el('derivedHourlyVal').textContent = 'NT$' + formatDec(rateInfo.hourlyRate) + (currentLang === 'zh-TW' ? ' / 時' : ' / hr');
+    el('derivedDailyVal').textContent = `${t.derivedDaily}: NT$${formatDec(rateInfo.dailyRate)}`;
+    const minWarn = el('minWageWarn');
+    if (rateInfo.belowMinimum) {
+      minWarn.textContent = state.payType === 'monthly' ? t.minWageWarnMonthly : t.minWageWarnHourly;
+      minWarn.hidden = false;
+    } else {
+      minWarn.hidden = true;
+    }
+
+    // Overtime section
+    if (state.dayType === 'weekday') setSeg('dayWeekday', ['dayRestday', 'dayHoliday']);
+    else if (state.dayType === 'restday') setSeg('dayRestday', ['dayWeekday', 'dayHoliday']);
+    else setSeg('dayHoliday', ['dayWeekday', 'dayRestday']);
+
+    if (state.multiplierMode === 'decimal') setSeg('multDecimal', ['multExact']);
+    else setSeg('multExact', ['multDecimal']);
+
+    el('otResultValue').textContent = formatNtd(ot.totalPay);
+    el('dailyLimitWarn').hidden = !ot.exceedsDailyLimit;
+
+    const breakdownList = el('otBreakdown');
+    breakdownList.replaceChildren();
+    for (const tier of ot.tiers) {
+      const li = document.createElement('li');
+      const left = document.createElement('span');
+      left.textContent = `${tierLabel(t, tier)} · ${tier.hours}h`;
+      const right = document.createElement('strong');
+      right.className = 'mono';
+      right.dir = 'ltr';
+      right.textContent = `NT$${formatDec(tier.amount)}`;
+      li.append(left, right);
+      breakdownList.append(li);
+    }
+
+    const paidRaw = state.paidAmount;
+    const shortfallRow = el('otShortfallRow');
+    if (paidRaw !== '' && Number.isFinite(Number(paidRaw))) {
+      const paid = Number(paidRaw);
+      const target = state.otLog.length > 0 ? logSum : ot.totalPay;
+      const diff = paid - target;
+      shortfallRow.hidden = false;
+      shortfallRow.classList.toggle('underpaid', diff < 0);
+      el('otShortfallVal').textContent = diff < 0
+        ? `${t.shortfallUnder}${Math.abs(diff).toLocaleString('en-US')}`
+        : `${t.shortfallOk}${diff.toLocaleString('en-US')})`;
+    } else {
+      shortfallRow.hidden = true;
+    }
+
+    // Overtime monthly log
+    el('logTotalVal').textContent = formatNtd(logSum);
+    el('clearLogBtn').hidden = state.otLog.length === 0;
+    el('otLogEmpty').hidden = state.otLog.length > 0;
+    const logList = el('otLogList');
+    logList.replaceChildren();
+    state.otLog.forEach((item, idx) => {
+      const li = document.createElement('li');
+      const meta = document.createElement('div');
+      meta.className = 'log-item-meta';
+      const title = document.createElement('span');
+      title.textContent = `${dayTypeLabel(t, item.dayType)} · ${item.hours}h`;
+      const sub = document.createElement('small');
+      sub.textContent = item.multiplierMode === 'exact' ? t.multExact : t.multDecimal;
+      meta.append(title, sub);
+
+      const right = document.createElement('div');
+      right.className = 'log-item-right';
+      const amt = document.createElement('strong');
+      amt.className = 'mono';
+      amt.dir = 'ltr';
+      amt.textContent = formatNtd(item.totalPay);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'log-remove';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', `${t.clear} #${idx + 1}`);
+      rm.onclick = () => {
+        state.otLog.splice(idx, 1);
+        saveState();
+        renderAll();
+      };
+      right.append(amt, rm);
+      li.append(meta, right);
+      logList.append(li);
+    });
+
+    // Annual leave section
+    el('leaveDateError').hidden = leave.valid;
+    if (leave.valid) {
+      const dayUnit = currentLang === 'zh-TW' ? ' 天' : ' d';
+      el('leaveCashOutVal').textContent = formatNtd(leave.cashOutAmount);
+      el('anniversaryTotalVal').textContent = leave.anniversaryTotalDays + dayUnit;
+      el('calendarTotalVal').textContent = leave.calendarFullTotalDays + dayUnit;
+      el('unusedDaysVal').textContent = leave.unusedStatutoryDays + dayUnit;
+      el('topUpDaysVal').textContent = leave.terminationTopUpDays > 0
+        ? '+' + leave.terminationTopUpDays + dayUnit
+        : '0' + dayUnit;
+      el('nextMilestoneNote').textContent = leave.nextMilestone
+        ? `${t.nextMilestoneLabel}: ${leave.nextMilestone.grantDate} (+${leave.nextMilestone.days}${dayUnit})`
+        : '';
+
+      const annBody = el('anniversaryTableBody');
+      annBody.replaceChildren();
+      for (const g of leave.grants) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.textContent = g.labelYears === 0.5
+          ? (currentLang === 'zh-TW' ? '滿半年' : '6 mo')
+          : (currentLang === 'zh-TW' ? `滿 ${g.labelYears} 年` : `${g.labelYears} yr`);
+        const td2 = document.createElement('td');
+        td2.textContent = g.grantDate;
+        const td3 = document.createElement('td');
+        td3.className = 'num';
+        td3.textContent = String(g.days);
+        tr.append(td1, td2, td3);
+        annBody.append(tr);
+      }
+
+      const calBody = el('calendarTableBody');
+      calBody.replaceChildren();
+      for (const row of leave.calendarYears) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.textContent = String(row.year);
+        const td2 = document.createElement('td');
+        td2.className = 'num';
+        td2.textContent = String(row.days);
+        tr.append(td1, td2);
+        calBody.append(tr);
+      }
+    } else {
+      el('leaveCashOutVal').textContent = '—';
+      el('anniversaryTotalVal').textContent = '—';
+      el('calendarTotalVal').textContent = '—';
+      el('unusedDaysVal').textContent = '—';
+      el('topUpDaysVal').textContent = '—';
+      el('nextMilestoneNote').textContent = '';
+      el('anniversaryTableBody').replaceChildren();
+      el('calendarTableBody').replaceChildren();
+    }
+
+    // Severance section
+    el('sevDateError').hidden = sev.valid;
+    if (sev.valid) {
+      const dayUnit = currentLang === 'zh-TW' ? ' 天' : ' d';
+      const moUnit = currentLang === 'zh-TW' ? ' 個月' : ' mo';
+      el('actualNoticeReadout').textContent = `${t.actualNoticeLabel}: ${sev.actualNoticeDays}${dayUnit}`;
+      el('sevTotalVal').textContent = formatNtd(sev.totalSeveranceAndNotice);
+      el('sevTenureVal').textContent = formatTenure(t, sev.tenure);
+      el('sevBaseVal').textContent = sev.baseMonths.toFixed(4) + moUnit;
+      el('sevPayVal').textContent = formatNtd(sev.severancePay);
+      el('sevNoticeStatVal').textContent = sev.statutoryNoticeDays + dayUnit;
+      el('sevNoticePayVal').textContent = formatNtd(sev.noticePay);
+      el('sevCombinedVal').textContent = formatNtd(combinedTotal);
+    } else {
+      el('actualNoticeReadout').textContent = '';
+      el('sevTotalVal').textContent = '—';
+      el('sevTenureVal').textContent = '—';
+      el('sevBaseVal').textContent = '—';
+      el('sevPayVal').textContent = '—';
+      el('sevNoticeStatVal').textContent = '—';
+      el('sevNoticePayVal').textContent = '—';
+      el('sevCombinedVal').textContent = '—';
+    }
+  }
+
+  el('addLogBtn').onclick = () => {
+    const ot = LaborEngine.calcOvertimeEntry({
+      payType: state.payType,
+      monthlyWage: state.monthlyWage,
+      hourlyWage: state.hourlyWage,
+      dayType: state.dayType,
+      hours: state.otHours,
+      multiplierMode: state.multiplierMode
+    });
+    if (ot.hours <= 0 || ot.totalPay <= 0) return;
+    state.otLog.push({
+      dayType: ot.dayType,
+      hours: ot.hours,
+      multiplierMode: ot.multiplierMode,
+      totalPay: ot.totalPay
+    });
+    saveState();
+    renderAll();
+  };
+
+  el('clearLogBtn').onclick = () => {
+    if (state.otLog.length === 0) return;
+    const prevLog = state.otLog.slice();
+    state.otLog = [];
+    saveState();
+    renderAll();
+    const t = messages[currentLang] || messages.en;
+    showToast(t.toastReset, 4500, () => {
+      state.otLog = prevLog;
+      saveState();
+      renderAll();
+      showToast((messages[currentLang] || messages.en).toastRestored, 1800);
+    });
+  };
+
+  el('sampleBtn').onclick = () => {
+    const today = todayIso();
+    state = {
+      schemaVersion: 1,
+      activeTab: state.activeTab,
+      payType: 'monthly',
+      monthlyWage: 42000,
+      hourlyWage: 220,
+      dayType: 'restday',
+      otHours: 4,
+      multiplierMode: 'decimal',
+      paidAmount: '1500',
+      otLog: [
+        { dayType: 'weekday', hours: 2, multiplierMode: 'decimal', totalPay: 469 },
+        { dayType: 'restday', hours: 4, multiplierMode: 'decimal', totalPay: 1054 },
+        { dayType: 'holiday', hours: 6, multiplierMode: 'decimal', totalPay: 1400 }
+      ],
+      startDate: '2023-07-01',
+      endDate: today,
+      usedDays: 5,
+      avgWage: 43500,
+      avgWageCustom: true,
+      noticeDate: today
+    };
+    syncInputsFromState();
+    saveState();
+    renderAll();
+    showToast((messages[currentLang] || messages.en).toastSample, 1800);
+  };
+
+  el('resetBtn').onclick = () => {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    state = defaultState();
+    state.activeTab = snapshot.activeTab;
+    syncInputsFromState();
+    saveState();
+    renderAll();
+    const t = messages[currentLang] || messages.en;
+    showToast(t.toastReset, 4500, () => {
+      state = sanitizeState(snapshot);
+      syncInputsFromState();
+      saveState();
+      renderAll();
+      showToast((messages[currentLang] || messages.en).toastRestored, 1800);
+    });
+  };
+
+  function buildAuditReportLines() {
+    const t = messages[currentLang] || messages.en;
+    const { rateInfo, ot, logSum, leave, sev, combinedTotal } = computeCurrentAudits();
+    const dateStamp = todayIso();
+    const lines = [
+      `${t.appTitle} (${typeof RELEASE === 'string' ? RELEASE : 'v001'} · TW)`,
+      `Date: ${dateStamp}`,
+      `${t.wageSection}: ${state.payType === 'monthly' ? `${t.payTypeMonthly} ${formatNtd(state.monthlyWage)}` : `${t.payTypeHourly} ${formatNtd(state.hourlyWage)}`} (${t.derivedHourly}: NT$${formatDec(rateInfo.hourlyRate)})`,
+      '---'
+    ];
+    if (state.activeTab === 'overtime') {
+      lines.push(`${t.tabOvertime}: ${dayTypeLabel(t, ot.dayType)} · ${ot.hours}h (${ot.multiplierMode === 'exact' ? t.multExact : t.multDecimal})`);
+      for (const tier of ot.tiers) {
+        lines.push(`  • ${tierLabel(t, tier)} × ${tier.hours}h = NT$${formatDec(tier.amount)}`);
+      }
+      lines.push(`${t.otResultLabel}: ${formatNtd(ot.totalPay)}`);
+      if (state.otLog.length > 0) {
+        lines.push(`${t.logTotalLabel} (${state.otLog.length}): ${formatNtd(logSum)}`);
+      }
+    } else if (state.activeTab === 'leave' && leave.valid) {
+      lines.push(`${t.tabLeave}: ${leave.tenure.startDate} → ${leave.tenure.endDate} (${formatTenure(t, leave.tenure)})`);
+      lines.push(`${t.anniversaryTotalLabel}: ${leave.anniversaryTotalDays}d | ${t.calendarTotalLabel}: ${leave.calendarFullTotalDays}d`);
+      lines.push(`${t.usedLeaveLabel}: ${leave.usedDays}d | ${t.unusedDaysLabel}: ${leave.unusedStatutoryDays}d`);
+      lines.push(`${t.leaveResultLabel}: ${formatNtd(leave.cashOutAmount)}`);
+    } else if (sev.valid) {
+      lines.push(`${t.tabSeverance}: ${sev.tenure.startDate} → ${sev.tenure.endDate} (${formatTenure(t, sev.tenure)})`);
+      lines.push(`${t.avgWageLabel}: ${formatNtd(sev.avgMonthlyWage)} | ${t.baseMonthsLabel}: ${sev.baseMonths.toFixed(4)}`);
+      lines.push(`${t.severancePayLabel}: ${formatNtd(sev.severancePay)}`);
+      lines.push(`${t.statutoryNoticeLabel}: ${sev.statutoryNoticeDays}d (${t.actualNoticeLabel}: ${sev.actualNoticeDays}d) → ${t.shortNoticeLabel}: ${formatNtd(sev.noticePay)}`);
+      lines.push(`${t.combinedTotalLabel}: ${formatNtd(combinedTotal)}`);
+    }
+    lines.push('---');
+    lines.push(t.disclaimer);
+    return lines;
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  el('copySummaryBtn').onclick = async () => {
+    const text = buildAuditReportLines().join('\n');
+    await copyTextSafe(text);
+    showToast((messages[currentLang] || messages.en).toastCopied, 1800);
+  };
+
+  function wrapCanvasLines(ctx, text, maxWidth) {
+    const words = text.split(/(?<=[\s,，。．·])|\s+/);
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      const next = current + w;
+      if (ctx.measureText(next).width > maxWidth && current) {
+        lines.push(current.trim());
+        current = w.trimStart();
+      } else {
+        current = next;
+      }
+    }
+    if (current.trim()) lines.push(current.trim());
+    return lines;
+  }
+
+  el('exportCardBtn').onclick = async () => {
+    const t = messages[currentLang] || messages.en;
+    const lines = buildAuditReportLines();
+    const width = 1080;
+    const pad = 64;
+    const innerW = width - pad * 2;
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.font = '500 28px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    const bodyLines = [];
+    for (let i = 1; i < lines.length - 1; i++) {
+      if (lines[i] === '---') { bodyLines.push({ sep: true }); continue; }
+      for (const wrapped of wrapCanvasLines(ctx, lines[i], innerW - 48)) {
+        bodyLines.push({ text: wrapped });
+      }
+    }
+    ctx.font = '400 22px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    const discLines = wrapCanvasLines(ctx, lines[lines.length - 1], innerW - 48);
+
+    const height = Math.max(620, 220 + bodyLines.length * 44 + discLines.length * 32 + 90);
+    canvas.width = width;
+    canvas.height = height;
+
+    // Paper background & Muji card
+    ctx.fillStyle = '#f5f3ec';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#fffef9';
+    ctx.strokeStyle = '#d8d5c9';
+    ctx.lineWidth = 2;
+    ctx.fillRect(pad, pad, innerW, height - pad * 2);
+    ctx.strokeRect(pad, pad, innerW, height - pad * 2);
+
+    // Accent bar
+    ctx.fillStyle = '#345747';
+    ctx.fillRect(pad, pad, innerW, 18);
+
+    // Header
+    ctx.fillStyle = '#2c382f';
+    ctx.font = '700 36px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(lines[0], pad + 32, pad + 78);
+
+    let y = pad + 132;
+    for (const item of bodyLines) {
+      if (item.sep) {
+        ctx.strokeStyle = '#e2e0d6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pad + 32, y - 14);
+        ctx.lineTo(width - pad - 32, y - 14);
+        ctx.stroke();
+        y += 16;
+        continue;
+      }
+      ctx.fillStyle = '#2c382f';
+      ctx.font = '500 28px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(item.text, pad + 32, y);
+      y += 44;
+    }
+
+    y += 18;
+    ctx.fillStyle = '#5a665d';
+    ctx.font = '400 22px system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    for (const dLine of discLines) {
+      ctx.fillText(dLine, pad + 32, y);
+      y += 32;
+    }
+
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `tw-labor-audit-${state.activeTab}-${todayIso()}.png`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(t.toastExported, 2000);
+    }, 'image/png');
+  };
+
+  syncInputsFromState();
+  translate();
+})();
+</script>
+</body>
+</html>

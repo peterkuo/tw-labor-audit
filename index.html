@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Taiwan Labor Law Pay &amp; Severance Audit — 100% offline calculator for overtime pay, anniversary vs calendar annual leave, new-system severance, and notice period.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TW Labor Pay Audit">
+  <meta property="og:description" content="Audit Taiwan overtime pay (1.34/1.67/2.67 &amp; holidays), annual leave cash-out, and new-system severance + notice period with an exportable check card.">
+  <title>TW Labor Audit</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./labor-engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main id="appMain">
+    <header class="topbar">
+      <div class="brand">
+        <strong data-text="appTitle">TW Labor Audit</strong>
+        <span class="version-line" dir="ltr"><small id="version"></small><span class="byline"> · Beta by TaiOne</span></span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div class="utility-bar">
+      <span class="region-pill" data-text="regionPill">Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr</span>
+      <div class="quick-actions">
+        <button id="sampleBtn" type="button" class="pill-btn" data-text="loadSample">Load sample</button>
+        <button id="resetBtn" type="button" class="pill-btn ghost-danger" data-text="reset">Reset</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Audit modes">
+      <button id="tabOvertime" type="button" role="tab" aria-selected="true" aria-controls="panelOvertime" data-text="tabOvertime">Overtime</button>
+      <button id="tabLeave" type="button" role="tab" aria-selected="false" aria-controls="panelLeave" data-text="tabLeave">Annual leave</button>
+      <button id="tabSeverance" type="button" role="tab" aria-selected="false" aria-controls="panelSeverance" data-text="tabSeverance">Severance</button>
+    </nav>
+
+    <section class="card wage-card" aria-labelledby="wageHeading">
+      <div class="card-head">
+        <h2 id="wageHeading" class="card-title" data-text="wageSection">Wage basis</h2>
+        <div class="seg-group" role="group" aria-label="Pay type">
+          <button id="payMonthly" type="button" class="seg-btn active" aria-pressed="true" data-text="payTypeMonthly">Monthly</button>
+          <button id="payHourly" type="button" class="seg-btn" aria-pressed="false" data-text="payTypeHourly">Hourly</button>
+        </div>
+      </div>
+      <div class="wage-grid">
+        <label class="field" for="wageInput">
+          <span id="wageInputLabel" data-text="monthlyWageLabel">Regular monthly wage (NT$)</span>
+          <input id="wageInput" type="number" inputmode="decimal" min="0" step="100" value="36000">
+        </label>
+        <div class="derived-box">
+          <span class="derived-label" data-text="derivedHourly">Hourly rate</span>
+          <output id="derivedHourlyVal" class="mono" dir="ltr">NT$150.00</output>
+          <span class="derived-sub mono" id="derivedDailyVal" dir="ltr">NT$1,200.00</span>
+        </div>
+      </div>
+      <p id="minWageWarn" class="warn-note" hidden></p>
+    </section>
+
+    <section id="panelOvertime" class="panel" role="tabpanel" aria-labelledby="tabOvertime">
+      <div class="card">
+        <div class="field-group">
+          <span class="field-label" data-text="dayTypeLabel">Day type</span>
+          <div class="seg-group full" role="group" aria-label="Day type">
+            <button id="dayWeekday" type="button" class="seg-btn active" aria-pressed="true" data-text="dayWeekday">Weekday OT</button>
+            <button id="dayRestday" type="button" class="seg-btn" aria-pressed="false" data-text="dayRestday">Rest day</button>
+            <button id="dayHoliday" type="button" class="seg-btn" aria-pressed="false" data-text="dayHoliday">Holiday</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="otHours" data-text="hoursLabel">Overtime hours</label>
+            <input id="otHours" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="2">
+            <div class="chip-row" aria-label="Quick hours">
+              <button type="button" class="hour-chip" data-hours="1">1h</button>
+              <button type="button" class="hour-chip" data-hours="2">2h</button>
+              <button type="button" class="hour-chip" data-hours="4">4h</button>
+              <button type="button" class="hour-chip" data-hours="8">8h</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label" data-text="multModeLabel">Rate rule</span>
+            <div class="seg-group full" role="group" aria-label="Rate rule">
+              <button id="multDecimal" type="button" class="seg-btn active" aria-pressed="true" data-text="multDecimal">1.34 / 1.67 / 2.67</button>
+              <button id="multExact" type="button" class="seg-btn" aria-pressed="false" data-text="multExact">4/3 · 5/3 · 8/3</button>
+            </div>
+            <label class="field inline-field" for="paidAmount">
+              <span data-text="paidAmountLabel">Actual paid (optional, NT$)</span>
+              <input id="paidAmount" type="number" inputmode="decimal" min="0" step="1" placeholder="—">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="otResultLabel">Statutory overtime pay</span>
+            <output id="otResultValue" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+          <button id="addLogBtn" type="button" class="secondary-btn" data-text="addEntry">Add to monthly log</button>
+        </div>
+        <p id="dailyLimitWarn" class="warn-note" hidden data-text="dailyLimitWarn">Exceeds 12h daily statutory cap (Art. 32).</p>
+        <ul id="otBreakdown" class="breakdown-list"></ul>
+        <div id="otShortfallRow" class="diff-row" hidden>
+          <span data-text="shortfallLabel">Difference vs paid</span>
+          <strong id="otShortfallVal" class="mono" dir="ltr"></strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="card-title" data-text="logTotalLabel">Monthly log total</span>
+            <output id="logTotalVal" class="sub-hero mono" dir="ltr">NT$0</output>
+          </div>
+          <button id="clearLogBtn" type="button" class="pill-btn ghost-danger" data-text="clearLog" hidden>Clear log</button>
+        </div>
+        <p id="otLogEmpty" class="muted-note" data-text="logEmpty"></p>
+        <ul id="otLogList" class="log-list"></ul>
+      </div>
+    </section>
+
+    <section id="panelLeave" class="panel" role="tabpanel" aria-labelledby="tabLeave" hidden>
+      <div class="card">
+        <div class="three-col">
+          <label class="field" for="leaveStartDate">
+            <span data-text="startDateLabel">Hire date</span>
+            <input id="leaveStartDate" type="date" value="2024-03-15">
+          </label>
+          <label class="field" for="leaveEndDate">
+            <span data-text="endDateLabel">Settlement / separation date</span>
+            <input id="leaveEndDate" type="date" value="2026-12-26">
+          </label>
+          <label class="field" for="leaveUsedDays">
+            <span data-text="usedLeaveLabel">Leave already taken (days)</span>
+            <input id="leaveUsedDays" type="number" inputmode="decimal" min="0" step="0.5" value="7">
+          </label>
+        </div>
+        <p id="leaveDateError" class="warn-note" hidden data-text="dateError"></p>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="leaveResultLabel">Unused leave cash-out</span>
+            <output id="leaveCashOutVal" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <span data-text="anniversaryTotalLabel">Anniversary statutory total</span>
+            <strong id="anniversaryTotalVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="calendarTotalLabel">Calendar-year prorated sum</span>
+            <strong id="calendarTotalVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="unusedDaysLabel">Unused statutory days</span>
+            <strong id="unusedDaysVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="topUpLabel">Calendar vs anniversary gap</span>
+            <strong id="topUpDaysVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+        </div>
+        <p id="nextMilestoneNote" class="muted-note"></p>
+      </div>
+
+      <div class="two-col tables-row">
+        <div class="card table-card">
+          <h3 class="card-title" data-text="anniversaryTotalLabel">Anniversary statutory total</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-text="milestoneCol">Milestone</th>
+                  <th data-text="dateCol">Grant date</th>
+                  <th class="num" data-text="daysCol">Days</th>
+                </tr>
+              </thead>
+              <tbody id="anniversaryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card table-card">
+          <h3 class="card-title" data-text="calendarTotalLabel">Calendar-year prorated sum</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-text="yearCol">Year</th>
+                  <th class="num" data-text="calDaysCol">Calendar days</th>
+                </tr>
+              </thead>
+              <tbody id="calendarTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelSeverance" class="panel" role="tabpanel" aria-labelledby="tabSeverance" hidden>
+      <div class="card">
+        <div class="two-col">
+          <label class="field" for="sevStartDate">
+            <span data-text="startDateLabel">Hire date</span>
+            <input id="sevStartDate" type="date" value="2024-03-15">
+          </label>
+          <label class="field" for="sevEndDate">
+            <span data-text="endDateLabel">Settlement / separation date</span>
+            <input id="sevEndDate" type="date" value="2026-12-26">
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field" for="sevAvgWage">
+            <span data-text="avgWageLabel">6-mo avg monthly wage (NT$)</span>
+            <input id="sevAvgWage" type="number" inputmode="decimal" min="0" step="100" value="36000">
+            <small class="field-hint" data-text="avgWageHint"></small>
+          </label>
+          <label class="field" for="sevNoticeDate">
+            <span data-text="noticeDateLabel">Employer notice date</span>
+            <input id="sevNoticeDate" type="date" value="2026-12-26">
+            <small class="field-hint" id="actualNoticeReadout"></small>
+          </label>
+        </div>
+        <p id="sevDateError" class="warn-note" hidden data-text="dateError"></p>
+      </div>
+
+      <div class="card result-card">
+        <div class="result-top">
+          <div>
+            <span class="result-label" data-text="severanceResultLabel">Severance + notice pay</span>
+            <output id="sevTotalVal" class="hero-num mono" dir="ltr">NT$0</output>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-cell">
+            <span data-text="tenureLabel">Recognized tenure</span>
+            <strong id="sevTenureVal" class="mono" dir="ltr">—</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="baseMonthsLabel">Severance base (max 6 mo)</span>
+            <strong id="sevBaseVal" class="mono" dir="ltr">0</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="severancePayLabel">New-system severance</span>
+            <strong id="sevPayVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="statutoryNoticeLabel">Statutory notice</span>
+            <strong id="sevNoticeStatVal" class="mono" dir="ltr">0 d</strong>
+          </div>
+          <div class="metric-cell">
+            <span data-text="shortNoticeLabel">Short-notice pay</span>
+            <strong id="sevNoticePayVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+          <div class="metric-cell highlight-cell">
+            <span data-text="combinedTotalLabel">Combined separation audit</span>
+            <strong id="sevCombinedVal" class="mono" dir="ltr">NT$0</strong>
+          </div>
+        </div>
+        <p class="muted-note" data-text="combinedHint"></p>
+        <p class="muted-note" data-text="jobSearchHint"></p>
+      </div>
+    </section>
+
+    <div class="export-bar">
+      <button id="copySummaryBtn" type="button" class="secondary-btn" data-text="copySummary">Copy summary</button>
+      <button id="exportCardBtn" type="button" class="primary-btn" data-text="exportCard">Export PNG card</button>
+    </div>
+
+    <p class="disclaimer" data-text="disclaimer"></p>
+    <p id="errorFallback" class="warn-note" hidden></p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-lang">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <h3 data-text="helpRegionTitle">Applicable Region &amp; Disclaimer</h3>
+    <p data-text="helpRegionBody"></p>
+
+    <h3 data-text="helpGuideTitle">How to Audit</h3>
+    <p data-text="helpGuideOvertime"></p>
+    <p data-text="helpGuideLeave"></p>
+    <p data-text="helpGuideSeverance"></p>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="tw-labor-audit.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=tw-labor-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>

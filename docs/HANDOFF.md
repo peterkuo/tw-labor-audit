@@ -1,0 +1,64 @@
+# tw-labor-audit 交接紀錄
+
+## 目標與分類定位
+
+- **產品**：勞基法加班特休資遣驗算（`tw-labor-audit`），目前版本 **`v001 · Beta`**（`version.js` 維持 `const RELEASE = 'v001';`）。
+- **地區分類**：依 `webapp-kit/languages.md` 與 `publishing.md`，屬 **(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼 **`TW`**（公開清單 `webApps` 收錄時須標記 **`data-region="TW"`** 與低調 **`Beta`** 標籤）。
+- **語系策略**：Beta 期依「(A) 類硬地區限定 App 免硬翻 18 語系 UI 豁免條款」，產品 UI 提供 **`zh-TW`（台灣繁體中文）＋ `en`（英文）**，其餘語系安全回退至 `en`；`tools/directory-names.json` 已填齊 18 語系公開名稱並註明台灣。
+- **適用對象與硬體**：一般全裝置工具（手機單手直覺操作優先，桌機鍵盤滑鼠完整支援），無需相機／麥克風／GPS。
+
+## 法規依據與 2026 常數來源
+
+- 《勞動基準法》第 16 條（預告期間 10/20/30 日）、第 24 條（平日 1.34/1.67 或 4/3·5/3、休息日 1.34/1.67/2.67 或 4/3·5/3·8/3）、第 32 條（單日 12 小時上限提示）、第 38 條（週年制 vs 曆年制特休及未休折現）、第 39 條（國定假日 8 小時內加發 1 日工資／時薪 2 倍）。
+- 《勞工退休金條例》第 12 條（新制資遣費：每滿 1 年 0.5 個月，未滿 1 年按 `年+(月+日/30)/12` 比例計，上限 6 個月）。
+- **2026 年（民國 115 年）勞動部最低工資**：月薪 `NT$29,500`、時薪 `NT$196`（2026-01-01 生效）。
+- 免責聲明已同時置於主畫面結果頁底端與「？」說明彈窗：「僅供本機試算參考，非正式法律／稅務意見」。
+
+## 檔案分工與技術限制
+
+- `labor-engine.js`：純計算邏輯（無 DOM 依賴），支援瀏覽器與 Node 單元測試。
+- `app.js`：介面狀態、即時驗算、本月加班明細、`<canvas>` 匯出 2× PNG 核對圖卡、文字摘要複製、4.5 秒 Undo Toast，以及 `localStorage`（`schemaVersion: 1`，僅使用 `getItem`/`setItem`/`removeItem` 搭配 `try/catch` 以相容 `history.mjs` 隔離檢查）。
+- `site.js`：Service Worker 雙快取（`browser` / `manual`）、`canApplyUpdate()` 保護、線上模式動態附加「查看 TaiOne 的其他應用程式 ↗」連結（避免污染 `offline.html` 連結白名單）、GoatCounter 單次計數。
+- `tools/verify.mjs`：含基礎規範驗收＋`LaborEngine` 單元測試＋無孤兒控件掃描。
+
+## 本機驗證結果（2026-12-26，`v001 · Beta`）
+
+- `node tools/prepare-preview.mjs`：`Preview v001`（`offline.html` 已同步建置）
+- `node --test tools/verify.mjs`：**21 / 21 PASS**（0 fail / 0 skip）
+- `node ../webapp-kit/tools/stability-lint.mjs tw-labor-audit --strict`：**PASS**（0 error, 0 warn）
+- `node ../webapp-kit/tools/stability-smoke.mjs tw-labor-audit`：**PASS 5/5 gates**（clean-load、corrupt-storage、desktop/mobile-portrait/mobile-landscape overflow、offline-mode、rapid-clicks）
+- 無頭 Edge 深度互動與幾何巡檢（`1280×800` 與 `390×844` 全 3 分頁、`elementFromPoint`、手機按鈕 ≥44×44px、`zh-TW`↔`en`、匯出圖卡 PNG、Reset/Undo、`file://offline.html`）：**0 errors**
+- `node ../webapp-kit/tools/knowledge-check.mjs tw-labor-audit`：**PASS**（0 error, 0 warn）
+- 本機測試清單（`webapp-kit/catalog.local`）：已登記 `tw-labor-audit`。
+
+## GitHub 建倉受限與一鍵補推指令
+
+- **當前狀態**：已完成乾淨本機 `main` commit，尚未建立遠端 `peterkuo/tw-labor-audit` 與推送。原因：`webapp-kit` 的 `gh-throttle.mjs`（`createRepository`）目前處於全工作區速率限制冷卻中（`cooldownUntil: 2026-12-26T04:30:53.566Z`，台北時間 `12:30:54`）。
+- **預期正式網址**：`https://peterkuo.github.io/tw-labor-audit/`
+- **冷卻結束後一鍵補推與入列指令**（於 PowerShell 執行）：
+
+```powershell
+Set-Location C:\projects\webApp\webapp-kit
+node tools/gh-throttle.mjs acquire --wait 600 --wait-cooldown --owner tw-labor-audit-publish
+if ($LASTEXITCODE -ne 0) { throw "gh-throttle 仍在冷卻中，請稍候再試" }
+$job = node tools/lock.mjs acquire tw-labor-audit tw-labor-audit-publish "Push v001 Beta & queue webApps" 60 | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$job.token) { throw "無法取得 tw-labor-audit 鎖" }
+try {
+  Set-Location C:\projects\webApp\tw-labor-audit
+  gh repo create peterkuo/tw-labor-audit --public --source=. --remote=origin --description "Taiwan Labor Law Pay & Severance Audit (overtime, annual leave, severance, notice period) — offline static Web App" --homepage "https://peterkuo.github.io/tw-labor-audit/" --push
+  if ($LASTEXITCODE -ne 0) { throw "gh repo create / push 失敗" }
+  gh api -X POST repos/peterkuo/tw-labor-audit/pages -f "source[branch]=main" -f "source[path]=/"
+  Set-Location C:\projects\webApp\webapp-kit
+  $env:WEBAPP_LOCK_TOKEN = $job.token
+  node tools/publish-app.mjs tw-labor-audit --publish --queue
+} finally {
+  Remove-Item Env:WEBAPP_LOCK_TOKEN -ErrorAction SilentlyContinue
+  Set-Location C:\projects\webApp\webapp-kit
+  node tools/lock.mjs release $job.token "Pushed v001 Beta to peterkuo/tw-labor-audit & queued webApps (region=TW, Beta)"
+}
+```
+
+## 待辦與轉正條件
+
+1. 冷卻解除後執行上方一鍵補推指令，確認 `peterkuo/tw-labor-audit` Pages 上線，並通知 `webApps` 公關批次收錄時標註 `data-region="TW"` 與 `Beta`。
+2. 未來由 `v001 · Beta` 轉正式版（移除 `Beta` 標記）前，須依 `languages.md` 評估補齊 18 語系 UI 並通過 5 角色黑盒假人驗貨（`PERSONA-QA.md`）。
