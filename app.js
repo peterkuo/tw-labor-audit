@@ -727,9 +727,29 @@
 
   el('copySummaryBtn').onclick = async () => {
     const text = buildAuditReportLines().join('\n');
-    await copyTextSafe(text);
-    showToast((messages[currentLang] || messages.en).toastCopied, 1800);
+    const ok = await copyTextSafe(text);
+    const t = messages[currentLang] || messages.en;
+    showToast(ok ? t.toastCopied : t.shareFailed, 1800);
   };
+
+  if (el('share')) {
+    el('share').onclick = async () => {
+      const t = messages[currentLang] || messages.en;
+      const url = /^https?:$/.test(location.protocol)
+        ? location.origin + location.pathname
+        : 'https://peterkuo.github.io/tw-labor-audit/';
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: t.appTitle, url });
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      const ok = await copyTextSafe(url);
+      showToast(ok ? t.shareCopied : t.shareFailed, 2000);
+    };
+  }
 
   function wrapCanvasLines(ctx, text, maxWidth) {
     const words = text.split(/(?<=[\s,，。．·])|\s+/);

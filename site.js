@@ -64,25 +64,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   };
 }
 
-// Add R042 directory link only on hosted/online pages so offline.html stays strictly link-clean.
-(() => {
-  if (typeof document === 'undefined' || location.protocol === 'file:') return;
-  function attachDirectoryLink() {
-    const links = document.querySelector('dialog footer .footer-links');
-    if (!links || document.getElementById('directoryLink')) return;
-    const link = document.createElement('a');
-    link.id = 'directoryLink';
-    link.setAttribute('href', 'https://peterkuo.github.io/webApps/');
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.dataset.text = 'directoryLink';
-    const lang = document.documentElement.lang;
-    link.textContent = (typeof messages !== 'undefined' && messages[lang]?.directoryLink) || 'Explore more apps by TaiOne ↗';
-    links.prepend(link);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachDirectoryLink, { once: true });
-  else attachDirectoryLink();
-})();
+// Directory link (#moreApps) is statically embedded in index.html dialog footer for R110 & offline parity.
 
 // Count public page visits only. Keep URL parameters and application data private.
 (() => {

@@ -30,6 +30,7 @@
   color: var(--ink);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 :root { --top-gap: 40px; }
 @supports (height: 1svh) {
   :root { --top-gap: clamp(40px, 6svh, 72px); }
@@ -44,6 +45,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 
@@ -567,6 +569,14 @@ dialog::backdrop { background: #262d294d; }
   white-space: nowrap;
 }
 
+#share {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  font-weight: 600;
+  background: var(--chip);
+}
+
 h2 { margin: 0; }
 h3 { margin: 1.1rem 0 0.25rem; font-size: 0.98rem; }
 dialog p { margin-top: 0.25rem; font-size: 0.92rem; line-height: 1.55; }
@@ -932,6 +942,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
+    <button id="share" type="button" data-text="share">Share</button>
 
     <h3 data-text="helpRegionTitle">Applicable Region &amp; Disclaimer</h3>
     <p data-text="helpRegionBody"></p>
@@ -945,6 +956,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="directoryLink">Explore more apps by TaiOne ↗</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=tw-labor-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
 
@@ -975,7 +987,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndoBtn" type="button" hidden data-text="undo">Undo</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -990,6 +1002,9 @@ const messages = {
     "auto": "Auto",
     "help": "Help",
     "close": "Close",
+    "share": "Share app link",
+    "shareCopied": "Link copied",
+    "shareFailed": "Unable to copy link",
     "regionPill": "Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr",
     "loadSample": "Load sample",
     "reset": "Reset",
@@ -1112,6 +1127,9 @@ const messages = {
     "auto": "自動偵測",
     "help": "使用說明",
     "close": "關閉",
+    "share": "分享工具連結",
+    "shareCopied": "已複製連結",
+    "shareFailed": "無法複製連結",
     "regionPill": "適用台灣《勞基法》· 2026 基本工資 月薪 NT$29,500／時薪 NT$196",
     "loadSample": "載入範例",
     "reset": "重設",
@@ -2400,9 +2418,29 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   el('copySummaryBtn').onclick = async () => {
     const text = buildAuditReportLines().join('\n');
-    await copyTextSafe(text);
-    showToast((messages[currentLang] || messages.en).toastCopied, 1800);
+    const ok = await copyTextSafe(text);
+    const t = messages[currentLang] || messages.en;
+    showToast(ok ? t.toastCopied : t.shareFailed, 1800);
   };
+
+  if (el('share')) {
+    el('share').onclick = async () => {
+      const t = messages[currentLang] || messages.en;
+      const url = /^https?:$/.test(location.protocol)
+        ? location.origin + location.pathname
+        : 'https://peterkuo.github.io/tw-labor-audit/';
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: t.appTitle, url });
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      const ok = await copyTextSafe(url);
+      showToast(ok ? t.shareCopied : t.shareFailed, 2000);
+    };
+  }
 
   function wrapCanvasLines(ctx, text, maxWidth) {
     const words = text.split(/(?<=[\s,，。．·])|\s+/);

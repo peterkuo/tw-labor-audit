@@ -16,6 +16,7 @@
   color: var(--ink);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 :root { --top-gap: 40px; }
 @supports (height: 1svh) {
   :root { --top-gap: clamp(40px, 6svh, 72px); }
@@ -30,6 +31,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 
@@ -551,6 +553,14 @@ dialog::backdrop { background: #262d294d; }
   min-width: max(7.4rem, 112px);
   max-width: none;
   white-space: nowrap;
+}
+
+#share {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  font-weight: 600;
+  background: var(--chip);
 }
 
 h2 { margin: 0; }

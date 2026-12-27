@@ -58,6 +58,10 @@ try {
 }
 ```
 
+## Wave 2 修繕紀錄（`v002`）
+- 補全域 `[hidden] { display: none !important; }` 修復 `#otShortfallRow` `LIVE_HIDDEN_BUG`（R105）、`body` 單欄 Grid 補 `grid-template-columns: minmax(0, 1fr)`（R157）。
+- 依 R053（個人財務試算不夾帶薪資）於「？」彈窗頂端補 `#share` 分享連結按鈕，並將 `#moreApps` 改為靜態嵌於「？」頁腳（移除 `site.js` 動態注入避免雙連結與離線漏失，同步更新 `tools/verify.mjs` 與 `tools/history.mjs` 白名單）。
+
 ## 待辦與轉正條件
 
 1. 冷卻解除後執行上方一鍵補推指令，確認 `peterkuo/tw-labor-audit` Pages 上線，並通知 `webApps` 公關批次收錄時標註 `data-region="TW"` 與 `Beta`。
