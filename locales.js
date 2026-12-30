@@ -4,6 +4,9 @@
 // with safe fallback to en for non-TW locales. Public directory uses 18 locales.
 const messages = {
   "en": {
+    "heading": "Taiwan overtime & severance pay",
+    "pageTitle": "Taiwan Overtime & Severance Pay Calculator",
+    "summary": "Check overtime by day type using monthly or hourly pay. Estimate Taiwan new-system severance, notice periods and unused annual leave pay. Works offline.",
     "name": "English",
     "appTitle": "TW Labor Audit",
     "language": "Language",
@@ -91,6 +94,8 @@ const messages = {
     "toastCopied": "Audit summary copied",
     "toastExported": "Check card PNG downloaded",
     "toastSample": "Sample loaded",
+    "logConflict": "Log changed in another tab. Review it and retry.",
+    "logSaveFailed": "Not saved. Check browser storage and try again.",
     "toastReset": "Inputs cleared",
     "undo": "Undo",
     "toastRestored": "Previous values restored",
@@ -129,6 +134,9 @@ const messages = {
     "errorFallback": "Something went wrong. You can reload or reset saved inputs."
   },
   "zh-TW": {
+    "heading": "台灣加班費與資遣費試算",
+    "pageTitle": "台灣加班費與資遣費試算｜特休未休工資、預告期間",
+    "summary": "輸入月薪或時薪，逐筆核對平日與休息日加班費。也可依年資試算新制資遣費、預告期間及特休未休工資。可離線使用，結果僅供參考。",
     "name": "繁體中文",
     "appTitle": "勞基法驗算",
     "language": "語言",
@@ -216,6 +224,8 @@ const messages = {
     "toastCopied": "已複製驗算摘要",
     "toastExported": "已下載核對圖卡 PNG",
     "toastSample": "已載入範例數據",
+    "logConflict": "其他分頁已更改明細，請確認後再操作。",
+    "logSaveFailed": "未儲存，請確認瀏覽器儲存設定後重試。",
     "toastReset": "已清除輸入",
     "undo": "復原",
     "toastRestored": "已恢復原輸入",

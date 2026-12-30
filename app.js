@@ -108,12 +108,13 @@
       s.paidAmount = String(Math.max(0, Number(raw.paidAmount)));
     }
     if (Array.isArray(raw.otLog)) {
-      s.otLog = raw.otLog.slice(0, 60).filter(item =>
+      s.otLog = raw.otLog.filter(item =>
         item && typeof item === 'object' &&
         ['weekday', 'restday', 'holiday'].includes(item.dayType) &&
         Number.isFinite(Number(item.hours)) && Number(item.hours) > 0 &&
         Number.isFinite(Number(item.totalPay)) && Number(item.totalPay) >= 0
-      ).map(item => ({
+      ).map((item, index) => ({
+        id: typeof item.id === 'string' && item.id.trim() ? item.id : 'legacy-' + index,
         dayType: item.dayType,
         hours: Number(item.hours),
         multiplierMode: item.multiplierMode === 'exact' ? 'exact' : 'decimal',
@@ -142,10 +143,116 @@
 
   let state = loadState();
 
-  function saveState() {
-    try {
-      localStorage.setItem(storageStateKey, JSON.stringify(state));
-    } catch {}
+  // All changes, including unrelated form saves, re-read storage inside the same lock.
+  function equal(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
+  const form = ({otLog, ...fields}) => fields;
+  let lastForm = form(state);
+
+  // A Web Lock can be granted before another renderer sees the previous write.
+  // Hold a revision marker while the writer is alive; never write past a stale view.
+  const marker = storageStateKey + ':revision:';
+  let retire;
+  async function advertise(revision) {
+    const previous = retire;
+    await new Promise((ready, reject) => {
+      navigator.locks.request(marker + revision, {mode: 'shared'}, () =>
+        new Promise(release => {
+          retire = release;
+          previous?.();
+          ready();
+        })
+      ).catch(reject);
+    });
+  }
+
+  async function readCurrent() {
+    const {held} = await navigator.locks.query();
+    const required = Math.max(0, ...held.filter(x => x.name.startsWith(marker))
+      .map(x => Number(x.name.slice(marker.length))));
+    for (let i = 0; i < 10; i++) {
+      const raw = localStorage.getItem(storageStateKey);
+      let value = null;
+      if (raw !== null) {
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          throw new Error('Unreadable log. Original data retained.');
+        }
+        if (!value || typeof value !== 'object' || Array.isArray(value) ||
+            (value.otLog !== undefined && (!Array.isArray(value.otLog) ||
+             sanitizeState(value).otLog.length !== value.otLog.length))) {
+          throw new Error('Unexpected log format. Original data retained.');
+        }
+      }
+      const revision = Number.isSafeInteger(value?.revision) ? value.revision : 0;
+      if (revision >= required) return {...sanitizeState(value), revision};
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error('Log revision unavailable');
+  }
+
+  function saveState(change = null, replaceForm = false) {
+    const draft = form(state);
+    const patch = Object.fromEntries(Object.entries(draft).filter(([k,v]) => replaceForm || lastForm[k] !== v));
+    lastForm = draft;
+    const fail = () => {
+      if (lastForm === draft) lastForm = {};
+      showToast((messages[currentLang] || messages.en).logSaveFailed, 4500);
+      return false;
+    };
+    if (!navigator.locks?.request || !navigator.locks.query) return Promise.resolve(fail());
+    return navigator.locks.request(storageStateKey, async () => {
+      try {
+        const latest = await readCurrent();
+        const rows = change ? change(latest.otLog) : latest.otLog;
+        if (!rows) {
+          state.otLog = latest.otLog;
+          renderAll();
+          showToast((messages[currentLang] || messages.en).logConflict, 4500);
+          return false;
+        }
+        const next = {...latest, ...patch, otLog: rows, revision: latest.revision + 1};
+        localStorage.setItem(storageStateKey, JSON.stringify(next));
+        await advertise(next.revision);
+        if (!equal(rows, state.otLog)) {
+          state.otLog = rows;
+          renderAll();
+        }
+        return true;
+      } catch { return fail(); }
+    }).catch(fail);
+  }
+
+  window.addEventListener('storage', event => {
+    if ((event.key !== null && event.key !== storageStateKey) || !navigator.locks) return;
+    navigator.locks.request(storageStateKey, async () => {
+      let rows;
+      try {
+        rows = (await readCurrent()).otLog;
+      } catch { return; }
+      if (!equal(rows, state.otLog)) {
+        state.otLog = rows;
+        renderAll();
+      }
+    });
+  });
+
+  async function replaceState(next, expected) {
+    const previous = state;
+    state = next;
+    const ok = await saveState(rows => equal(rows, expected) ? next.otLog : null, true);
+    if (!ok) {
+      state = {...previous, otLog: state.otLog};
+      lastForm = form(state);
+    }
+    syncInputsFromState();
+    renderAll();
+    return ok;
   }
 
   window.hasUnsavedWork = () => state.otLog.length > 0;
@@ -160,13 +267,23 @@
   const formatNtd = n => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
   const formatDec = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  const publicEntry = 'https://peterkuo.github.io/tw-labor-audit/';
+  const shareEntry = () => publicEntry + '?lang=' + currentLang;
+
   function translate() {
     const code = choice || detectLanguage(navigator.languages, navigator.language);
     currentLang = messages[code] ? code : 'en';
     const t = messages[currentLang];
     document.documentElement.lang = currentLang;
     document.documentElement.dir = 'ltr';
-    document.title = t.appTitle;
+    document.title = t.pageTitle;
+    document.querySelector('meta[name="description"]').content = t.summary;
+    const entry = matchLanguage(new URLSearchParams(location.search).get('lang')) ? shareEntry() : publicEntry;
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', entry);
+    for (const [key, value] of Object.entries({url: entry, title: t.pageTitle, description: t.summary,
+      locale: currentLang === 'zh-TW' ? 'zh_TW' : 'en_US'})) {
+      document.querySelector('meta[property="og:' + key + '"]')?.setAttribute('content', value);
+    }
     language.options[0].textContent = t.auto;
     language.value = choice || 'auto';
     for (const id of ['language', 'help', 'close']) {
@@ -495,9 +612,10 @@
       rm.textContent = '×';
       rm.setAttribute('aria-label', `${t.clear} #${idx + 1}`);
       rm.onclick = () => {
-        state.otLog.splice(idx, 1);
-        saveState();
-        renderAll();
+        saveState(rows => {
+          const current = rows.find(row => row.id === item.id);
+          return equal(current, item) ? rows.filter(row => row.id !== item.id) : null;
+        });
       };
       right.append(amt, rm);
       li.append(meta, right);
@@ -594,34 +712,30 @@
       multiplierMode: state.multiplierMode
     });
     if (ot.hours <= 0 || ot.totalPay <= 0) return;
-    state.otLog.push({
+    const entry = {
+      id: crypto.randomUUID(),
       dayType: ot.dayType,
       hours: ot.hours,
       multiplierMode: ot.multiplierMode,
       totalPay: ot.totalPay
-    });
-    saveState();
-    renderAll();
+    };
+    saveState(rows => [...rows, entry]);
   };
 
-  el('clearLogBtn').onclick = () => {
+  el('clearLogBtn').onclick = async () => {
     if (state.otLog.length === 0) return;
     const prevLog = state.otLog.slice();
-    state.otLog = [];
-    saveState();
-    renderAll();
+    if (!await saveState(rows => equal(rows, prevLog) ? [] : null)) return;
     const t = messages[currentLang] || messages.en;
-    showToast(t.toastReset, 4500, () => {
-      state.otLog = prevLog;
-      saveState();
-      renderAll();
+    showToast(t.toastReset, 4500, async () => {
+      if (!await saveState(rows => rows.length ? null : prevLog)) return;
       showToast((messages[currentLang] || messages.en).toastRestored, 1800);
     });
   };
 
-  el('sampleBtn').onclick = () => {
+  el('sampleBtn').onclick = async () => {
     const today = todayIso();
-    state = {
+    const sample = {
       schemaVersion: 1,
       activeTab: state.activeTab,
       payType: 'monthly',
@@ -643,25 +757,17 @@
       avgWageCustom: true,
       noticeDate: today
     };
-    syncInputsFromState();
-    saveState();
-    renderAll();
+    sample.otLog.forEach(row => { row.id = crypto.randomUUID(); });
+    if (!await replaceState(sample, state.otLog)) return;
     showToast((messages[currentLang] || messages.en).toastSample, 1800);
   };
 
-  el('resetBtn').onclick = () => {
+  el('resetBtn').onclick = async () => {
     const snapshot = JSON.parse(JSON.stringify(state));
-    state = defaultState();
-    state.activeTab = snapshot.activeTab;
-    syncInputsFromState();
-    saveState();
-    renderAll();
+    if (!await replaceState({...defaultState(), activeTab: snapshot.activeTab}, snapshot.otLog)) return;
     const t = messages[currentLang] || messages.en;
-    showToast(t.toastReset, 4500, () => {
-      state = sanitizeState(snapshot);
-      syncInputsFromState();
-      saveState();
-      renderAll();
+    showToast(t.toastReset, 4500, async () => {
+      if (!await replaceState(sanitizeState(snapshot), [])) return;
       showToast((messages[currentLang] || messages.en).toastRestored, 1800);
     });
   };
@@ -735,12 +841,10 @@
   if (el('share')) {
     el('share').onclick = async () => {
       const t = messages[currentLang] || messages.en;
-      const url = /^https?:$/.test(location.protocol)
-        ? location.origin + location.pathname
-        : 'https://peterkuo.github.io/tw-labor-audit/';
+      const url = shareEntry();
       if (typeof navigator.share === 'function') {
         try {
-          await navigator.share({ title: t.appTitle, url });
+          await navigator.share({ title: t.pageTitle, url });
           return;
         } catch (err) {
           if (err?.name === 'AbortError') return;

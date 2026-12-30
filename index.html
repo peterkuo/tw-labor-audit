@@ -1,16 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-TW">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Taiwan Labor Law Pay &amp; Severance Audit — 100% offline calculator for overtime pay, anniversary vs calendar annual leave, new-system severance, and notice period.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="TW Labor Pay Audit">
-  <meta property="og:description" content="Audit Taiwan overtime pay (1.34/1.67/2.67 &amp; holidays), annual leave cash-out, and new-system severance + notice period with an exportable check card.">
-  <title>TW Labor Audit</title>
+  <title>台灣加班費與資遣費試算｜特休未休工資、預告期間</title>
+  <meta name="description" content="輸入月薪或時薪，逐筆核對平日與休息日加班費。也可依年資試算新制資遣費、預告期間及特休未休工資。可離線使用，結果僅供參考。">
   <!-- web:head -->
+  <link rel="canonical" href="https://peterkuo.github.io/tw-labor-audit/">
+  <link rel="alternate" hreflang="zh-TW" href="https://peterkuo.github.io/tw-labor-audit/?lang=zh-TW">
+  <link rel="alternate" hreflang="en" href="https://peterkuo.github.io/tw-labor-audit/?lang=en">
+  <link rel="alternate" hreflang="x-default" href="https://peterkuo.github.io/tw-labor-audit/">
+  <link rel="related" hreflang="zh-TW" href="https://peterkuo.github.io/webApps/zh-tw/tw-labor-audit/">
+  <link rel="related" hreflang="en" href="https://peterkuo.github.io/webApps/about/tw-labor-audit/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://peterkuo.github.io/tw-labor-audit/">
+  <meta property="og:title" content="台灣加班費與資遣費試算｜特休未休工資、預告期間">
+  <meta property="og:description" content="輸入月薪或時薪，逐筆核對平日與休息日加班費。也可依年資試算新制資遣費、預告期間及特休未休工資。可離線使用，結果僅供參考。">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:image" content="https://peterkuo.github.io/tw-labor-audit/icons/app-512.png">
+  <meta name="twitter:card" content="summary">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
@@ -28,41 +38,41 @@
   <main id="appMain">
     <header class="topbar">
       <div class="brand">
-        <strong data-text="appTitle">TW Labor Audit</strong>
+        <h1 data-text="heading">台灣加班費與資遣費試算</h1>
         <span class="version-line" dir="ltr"><small id="version"></small><span class="byline"> · Beta by TaiOne</span></span>
       </div>
       <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
 
     <div class="utility-bar">
-      <span class="region-pill" data-text="regionPill">Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr</span>
+      <span class="region-pill" data-text="regionPill">適用台灣《勞基法》· 2026 基本工資 月薪 NT$29,500／時薪 NT$196</span>
       <div class="quick-actions">
-        <button id="sampleBtn" type="button" class="pill-btn" data-text="loadSample">Load sample</button>
-        <button id="resetBtn" type="button" class="pill-btn ghost-danger" data-text="reset">Reset</button>
+        <button id="sampleBtn" type="button" class="pill-btn" data-text="loadSample">載入範例</button>
+        <button id="resetBtn" type="button" class="pill-btn ghost-danger" data-text="reset">重設</button>
       </div>
     </div>
 
     <nav class="tabs" role="tablist" aria-label="Audit modes">
-      <button id="tabOvertime" type="button" role="tab" aria-selected="true" aria-controls="panelOvertime" data-text="tabOvertime">Overtime</button>
-      <button id="tabLeave" type="button" role="tab" aria-selected="false" aria-controls="panelLeave" data-text="tabLeave">Annual leave</button>
-      <button id="tabSeverance" type="button" role="tab" aria-selected="false" aria-controls="panelSeverance" data-text="tabSeverance">Severance</button>
+      <button id="tabOvertime" type="button" role="tab" aria-selected="true" aria-controls="panelOvertime" data-text="tabOvertime">加班費</button>
+      <button id="tabLeave" type="button" role="tab" aria-selected="false" aria-controls="panelLeave" data-text="tabLeave">特休換算</button>
+      <button id="tabSeverance" type="button" role="tab" aria-selected="false" aria-controls="panelSeverance" data-text="tabSeverance">資遣＋預告</button>
     </nav>
 
     <section class="card wage-card" aria-labelledby="wageHeading">
       <div class="card-head">
-        <h2 id="wageHeading" class="card-title" data-text="wageSection">Wage basis</h2>
+        <h2 id="wageHeading" class="card-title" data-text="wageSection">工資基準</h2>
         <div class="seg-group" role="group" aria-label="Pay type">
-          <button id="payMonthly" type="button" class="seg-btn active" aria-pressed="true" data-text="payTypeMonthly">Monthly</button>
-          <button id="payHourly" type="button" class="seg-btn" aria-pressed="false" data-text="payTypeHourly">Hourly</button>
+          <button id="payMonthly" type="button" class="seg-btn active" aria-pressed="true" data-text="payTypeMonthly">月薪制</button>
+          <button id="payHourly" type="button" class="seg-btn" aria-pressed="false" data-text="payTypeHourly">時薪制</button>
         </div>
       </div>
       <div class="wage-grid">
         <label class="field" for="wageInput">
-          <span id="wageInputLabel" data-text="monthlyWageLabel">Regular monthly wage (NT$)</span>
+          <span id="wageInputLabel" data-text="monthlyWageLabel">約定月薪（含固定津貼，NT$）</span>
           <input id="wageInput" type="number" inputmode="decimal" min="0" step="100" value="36000">
         </label>
         <div class="derived-box">
-          <span class="derived-label" data-text="derivedHourly">Hourly rate</span>
+          <span class="derived-label" data-text="derivedHourly">平日每小時工資額</span>
           <output id="derivedHourlyVal" class="mono" dir="ltr">NT$150.00</output>
           <span class="derived-sub mono" id="derivedDailyVal" dir="ltr">NT$1,200.00</span>
         </div>
@@ -73,17 +83,17 @@
     <section id="panelOvertime" class="panel" role="tabpanel" aria-labelledby="tabOvertime">
       <div class="card">
         <div class="field-group">
-          <span class="field-label" data-text="dayTypeLabel">Day type</span>
+          <span class="field-label" data-text="dayTypeLabel">出勤日別</span>
           <div class="seg-group full" role="group" aria-label="Day type">
-            <button id="dayWeekday" type="button" class="seg-btn active" aria-pressed="true" data-text="dayWeekday">Weekday OT</button>
-            <button id="dayRestday" type="button" class="seg-btn" aria-pressed="false" data-text="dayRestday">Rest day</button>
-            <button id="dayHoliday" type="button" class="seg-btn" aria-pressed="false" data-text="dayHoliday">Holiday</button>
+            <button id="dayWeekday" type="button" class="seg-btn active" aria-pressed="true" data-text="dayWeekday">平日延長</button>
+            <button id="dayRestday" type="button" class="seg-btn" aria-pressed="false" data-text="dayRestday">休息日</button>
+            <button id="dayHoliday" type="button" class="seg-btn" aria-pressed="false" data-text="dayHoliday">國定假日</button>
           </div>
         </div>
 
         <div class="two-col">
           <div class="field">
-            <label for="otHours" data-text="hoursLabel">Overtime hours</label>
+            <label for="otHours" data-text="hoursLabel">加班時數（小時）</label>
             <input id="otHours" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="2">
             <div class="chip-row" aria-label="Quick hours">
               <button type="button" class="hour-chip" data-hours="1">1h</button>
@@ -93,13 +103,13 @@
             </div>
           </div>
           <div class="field">
-            <span class="field-label" data-text="multModeLabel">Rate rule</span>
+            <span class="field-label" data-text="multModeLabel">倍率基準</span>
             <div class="seg-group full" role="group" aria-label="Rate rule">
               <button id="multDecimal" type="button" class="seg-btn active" aria-pressed="true" data-text="multDecimal">1.34 / 1.67 / 2.67</button>
               <button id="multExact" type="button" class="seg-btn" aria-pressed="false" data-text="multExact">4/3 · 5/3 · 8/3</button>
             </div>
             <label class="field inline-field" for="paidAmount">
-              <span data-text="paidAmountLabel">Actual paid (optional, NT$)</span>
+              <span data-text="paidAmountLabel">實領金額核對（選填，NT$）</span>
               <input id="paidAmount" type="number" inputmode="decimal" min="0" step="1" placeholder="—">
             </label>
           </div>
@@ -109,15 +119,15 @@
       <div class="card result-card">
         <div class="result-top">
           <div>
-            <span class="result-label" data-text="otResultLabel">Statutory overtime pay</span>
+            <span class="result-label" data-text="otResultLabel">法定應領加班費</span>
             <output id="otResultValue" class="hero-num mono" dir="ltr">NT$0</output>
           </div>
-          <button id="addLogBtn" type="button" class="secondary-btn" data-text="addEntry">Add to monthly log</button>
+          <button id="addLogBtn" type="button" class="secondary-btn" data-text="addEntry">加入本月明細</button>
         </div>
-        <p id="dailyLimitWarn" class="warn-note" hidden data-text="dailyLimitWarn">Exceeds 12h daily statutory cap (Art. 32).</p>
+        <p id="dailyLimitWarn" class="warn-note" hidden data-text="dailyLimitWarn">已超過單日法定總工時上限 12 小時（第 32 條）。</p>
         <ul id="otBreakdown" class="breakdown-list"></ul>
         <div id="otShortfallRow" class="diff-row" hidden>
-          <span data-text="shortfallLabel">Difference vs paid</span>
+          <span data-text="shortfallLabel">與實領差額</span>
           <strong id="otShortfallVal" class="mono" dir="ltr"></strong>
         </div>
       </div>
@@ -125,7 +135,7 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <span class="card-title" data-text="logTotalLabel">Monthly log total</span>
+            <span class="card-title" data-text="logTotalLabel">本月累計明細</span>
             <output id="logTotalVal" class="sub-hero mono" dir="ltr">NT$0</output>
           </div>
           <button id="clearLogBtn" type="button" class="pill-btn ghost-danger" data-text="clearLog" hidden>Clear log</button>
@@ -139,15 +149,15 @@
       <div class="card">
         <div class="three-col">
           <label class="field" for="leaveStartDate">
-            <span data-text="startDateLabel">Hire date</span>
+            <span data-text="startDateLabel">到職日</span>
             <input id="leaveStartDate" type="date" value="2024-03-15">
           </label>
           <label class="field" for="leaveEndDate">
-            <span data-text="endDateLabel">Settlement / separation date</span>
+            <span data-text="endDateLabel">結算日／最後工作日</span>
             <input id="leaveEndDate" type="date" value="2026-12-26">
           </label>
           <label class="field" for="leaveUsedDays">
-            <span data-text="usedLeaveLabel">Leave already taken (days)</span>
+            <span data-text="usedLeaveLabel">累計已休天數</span>
             <input id="leaveUsedDays" type="number" inputmode="decimal" min="0" step="0.5" value="7">
           </label>
         </div>
@@ -157,25 +167,25 @@
       <div class="card result-card">
         <div class="result-top">
           <div>
-            <span class="result-label" data-text="leaveResultLabel">Unused leave cash-out</span>
+            <span class="result-label" data-text="leaveResultLabel">未休特休折現參考</span>
             <output id="leaveCashOutVal" class="hero-num mono" dir="ltr">NT$0</output>
           </div>
         </div>
         <div class="metrics-grid">
           <div class="metric-cell">
-            <span data-text="anniversaryTotalLabel">Anniversary statutory total</span>
+            <span data-text="anniversaryTotalLabel">週年制累計法定天數</span>
             <strong id="anniversaryTotalVal" class="mono" dir="ltr">0 d</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="calendarTotalLabel">Calendar-year prorated sum</span>
+            <span data-text="calendarTotalLabel">曆年制逐年折算合計</span>
             <strong id="calendarTotalVal" class="mono" dir="ltr">0 d</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="unusedDaysLabel">Unused statutory days</span>
+            <span data-text="unusedDaysLabel">剩餘未休法定天數</span>
             <strong id="unusedDaysVal" class="mono" dir="ltr">0 d</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="topUpLabel">Calendar vs anniversary gap</span>
+            <span data-text="topUpLabel">曆年制與週年制差額</span>
             <strong id="topUpDaysVal" class="mono" dir="ltr">0 d</strong>
           </div>
         </div>
@@ -184,14 +194,14 @@
 
       <div class="two-col tables-row">
         <div class="card table-card">
-          <h3 class="card-title" data-text="anniversaryTotalLabel">Anniversary statutory total</h3>
+          <h3 class="card-title" data-text="anniversaryTotalLabel">週年制累計法定天數</h3>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th data-text="milestoneCol">Milestone</th>
-                  <th data-text="dateCol">Grant date</th>
-                  <th class="num" data-text="daysCol">Days</th>
+                  <th data-text="milestoneCol">年資節點</th>
+                  <th data-text="dateCol">給假日</th>
+                  <th class="num" data-text="daysCol">天數</th>
                 </tr>
               </thead>
               <tbody id="anniversaryTableBody"></tbody>
@@ -199,13 +209,13 @@
           </div>
         </div>
         <div class="card table-card">
-          <h3 class="card-title" data-text="calendarTotalLabel">Calendar-year prorated sum</h3>
+          <h3 class="card-title" data-text="calendarTotalLabel">曆年制逐年折算合計</h3>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th data-text="yearCol">Year</th>
-                  <th class="num" data-text="calDaysCol">Calendar days</th>
+                  <th data-text="yearCol">曆年</th>
+                  <th class="num" data-text="calDaysCol">曆年折算</th>
                 </tr>
               </thead>
               <tbody id="calendarTableBody"></tbody>
@@ -219,22 +229,22 @@
       <div class="card">
         <div class="two-col">
           <label class="field" for="sevStartDate">
-            <span data-text="startDateLabel">Hire date</span>
+            <span data-text="startDateLabel">到職日</span>
             <input id="sevStartDate" type="date" value="2024-03-15">
           </label>
           <label class="field" for="sevEndDate">
-            <span data-text="endDateLabel">Settlement / separation date</span>
+            <span data-text="endDateLabel">結算日／最後工作日</span>
             <input id="sevEndDate" type="date" value="2026-12-26">
           </label>
         </div>
         <div class="two-col">
           <label class="field" for="sevAvgWage">
-            <span data-text="avgWageLabel">6-mo avg monthly wage (NT$)</span>
+            <span data-text="avgWageLabel">離職前 6 個月平均工資（NT$）</span>
             <input id="sevAvgWage" type="number" inputmode="decimal" min="0" step="100" value="36000">
             <small class="field-hint" data-text="avgWageHint"></small>
           </label>
           <label class="field" for="sevNoticeDate">
-            <span data-text="noticeDateLabel">Employer notice date</span>
+            <span data-text="noticeDateLabel">雇主告知／預告日</span>
             <input id="sevNoticeDate" type="date" value="2026-12-26">
             <small class="field-hint" id="actualNoticeReadout"></small>
           </label>
@@ -245,33 +255,33 @@
       <div class="card result-card">
         <div class="result-top">
           <div>
-            <span class="result-label" data-text="severanceResultLabel">Severance + notice pay</span>
+            <span class="result-label" data-text="severanceResultLabel">資遣費＋預告工資</span>
             <output id="sevTotalVal" class="hero-num mono" dir="ltr">NT$0</output>
           </div>
         </div>
         <div class="metrics-grid">
           <div class="metric-cell">
-            <span data-text="tenureLabel">Recognized tenure</span>
+            <span data-text="tenureLabel">核計年資</span>
             <strong id="sevTenureVal" class="mono" dir="ltr">—</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="baseMonthsLabel">Severance base (max 6 mo)</span>
+            <span data-text="baseMonthsLabel">新制資遣基數（上限 6 個月）</span>
             <strong id="sevBaseVal" class="mono" dir="ltr">0</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="severancePayLabel">New-system severance</span>
+            <span data-text="severancePayLabel">新制資遣費</span>
             <strong id="sevPayVal" class="mono" dir="ltr">NT$0</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="statutoryNoticeLabel">Statutory notice</span>
+            <span data-text="statutoryNoticeLabel">法定預告期間</span>
             <strong id="sevNoticeStatVal" class="mono" dir="ltr">0 d</strong>
           </div>
           <div class="metric-cell">
-            <span data-text="shortNoticeLabel">Short-notice pay</span>
+            <span data-text="shortNoticeLabel">未足預告工資</span>
             <strong id="sevNoticePayVal" class="mono" dir="ltr">NT$0</strong>
           </div>
           <div class="metric-cell highlight-cell">
-            <span data-text="combinedTotalLabel">Combined separation audit</span>
+            <span data-text="combinedTotalLabel">離職權益總結算參考</span>
             <strong id="sevCombinedVal" class="mono" dir="ltr">NT$0</strong>
           </div>
         </div>
@@ -281,8 +291,8 @@
     </section>
 
     <div class="export-bar">
-      <button id="copySummaryBtn" type="button" class="secondary-btn" data-text="copySummary">Copy summary</button>
-      <button id="exportCardBtn" type="button" class="primary-btn" data-text="exportCard">Export PNG card</button>
+      <button id="copySummaryBtn" type="button" class="secondary-btn" data-text="copySummary">複製對帳摘要</button>
+      <button id="exportCardBtn" type="button" class="primary-btn" data-text="exportCard">匯出核對圖卡 PNG</button>
     </div>
 
     <p class="disclaimer" data-text="disclaimer"></p>
@@ -291,20 +301,20 @@
 
   <dialog aria-labelledby="guide">
     <form method="dialog" class="dialog-head">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">使用說明</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
 
     <div class="dialog-lang">
-      <label for="language" data-text="language">Language</label>
+      <label for="language" data-text="language">語言</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+    <button id="share" type="button" data-text="share">分享工具連結</button>
 
-    <h3 data-text="helpRegionTitle">Applicable Region &amp; Disclaimer</h3>
+    <h3 data-text="helpRegionTitle">適用地區與免責聲明</h3>
     <p data-text="helpRegionBody"></p>
 
-    <h3 data-text="helpGuideTitle">How to Audit</h3>
+    <h3 data-text="helpGuideTitle">驗算說明</h3>
     <p data-text="helpGuideOvertime"></p>
     <p data-text="helpGuideLeave"></p>
     <p data-text="helpGuideSeverance"></p>
@@ -314,12 +324,12 @@
     <p data-text="browserUpdates"></p>
     <span id="updateStatus" role="status"></span>
     <a id="offline" href="./offline.html" download="tw-labor-audit.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      <span data-text="download">下載離線版 HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
     </a>
     <p data-text="downloadHelp"></p>
     <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <summary data-text="pastTitle">歷史版本</summary>
+      <div class="current-version"><span data-text="pastCurrent">目前版本</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
       <p data-text="pastHint"></p>
       <p id="versionNotice" role="status" hidden></p>
       <ul id="pastVersions"></ul>
@@ -333,15 +343,15 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="directoryLink">Explore more apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=tw-labor-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="directoryLink">查看 TaiOne 的其他應用程式 ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=tw-labor-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">回報問題／建議／敲碗</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
   <div id="toast" popover="manual" role="status" aria-live="polite">
     <span id="toastText"></span>
-    <button id="toastUndoBtn" type="button" hidden data-text="undo">Undo</button>
+    <button id="toastUndoBtn" type="button" hidden data-text="undo">復原</button>
   </div>
 </body>
 </html>

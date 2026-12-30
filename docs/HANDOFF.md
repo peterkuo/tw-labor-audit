@@ -74,3 +74,10 @@ try {
 - **正式網址**：https://peterkuo.github.io/tw-labor-audit/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs tw-labor-audit --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## v003 台灣試算入口與加班明細保護
+- 根頁保留自動選語。?lang=zh-TW、?lang=en 可直達。分享只帶工具網址與語言。不執行 JavaScript 的預覽會讀取繁中內容。
+- 試算範圍對照勞動部 https://calcr2.mol.gov.tw/Index 及 https://calcr2.mol.gov.tw/SeverancePay ，資遣僅標示新制。未調整公式或宣稱法規全面更新。
+- TW-LABOR-AUDIT-P0-001 加班明細使用固定識別碼，鎖內重讀並比對版本。無法安全寫入、格式損壞或衝突時保留資料並提示。請先關閉舊分頁，已下載的舊檔不能自動升級。
+- R009 排除 v001 (cd907af) 及 v002 (a9cbeb3)。兩版皆將整份舊狀態寫回相同儲存鍵，跨頁可覆蓋明細，不再提供歷史下載。
+- Chrome 網頁與離線各空表、既有資料各 10 輪，另驗逆序、重載、舊資料、儲存失敗、無鎖與中英文 360 / 1280px。未驗實機。手機上緣留白、地區及法規複核標記待另案處理。
