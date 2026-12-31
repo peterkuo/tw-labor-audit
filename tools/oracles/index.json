@@ -1,0 +1,598 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "tw-labor-audit",
+  "cases": [
+    {
+      "id": "TW-MINWAGE-2026-PASS",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1",
+        "LAW-SPEC#Case1"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "29500",
+        "dayType": "weekday",
+        "otHours": "2",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "minWageThreshold": "29500",
+        "belowMinimum": false,
+        "minWageCompliant": true
+      },
+      "derivation": [
+        "115年（2026-01-01..2026-12-31）最低月薪 NT$29,500（勞動條2字第1140148807號公告）",
+        "29500 >= 29500 -> belowMinimum = false, minWageCompliant = true"
+      ]
+    },
+    {
+      "id": "TW-MINWAGE-2027-SWITCH-FAIL",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "tw-labor-2027",
+      "evaluationDate": "2027-01-01",
+      "sourceRefs": [
+        "S1",
+        "LAW-SPEC#Case1"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "29500",
+        "dayType": "weekday",
+        "otHours": "2",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "minWageThreshold": "30900",
+        "belowMinimum": true,
+        "minWageCompliant": false
+      },
+      "derivation": [
+        "116年（2027-01-01..2027-12-31）最低月薪 NT$30,900（勞動條2字第1150148692號公告）",
+        "29500 < 30900 -> belowMinimum = true, minWageCompliant = false"
+      ]
+    },
+    {
+      "id": "TW-MINWAGE-2027-PASS",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "tw-labor-2027",
+      "evaluationDate": "2027-01-01",
+      "sourceRefs": [
+        "S1",
+        "LAW-SPEC#Case1"
+      ],
+      "input": {
+        "payType": "hourly",
+        "hourlyWage": "205",
+        "dayType": "weekday",
+        "otHours": "2",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "minWageThreshold": "205",
+        "belowMinimum": false,
+        "minWageCompliant": true
+      },
+      "derivation": [
+        "116年最低時薪 NT$205（2027-01-01 生效）",
+        "205 >= 205 -> belowMinimum = false, minWageCompliant = true"
+      ]
+    },
+    {
+      "id": "TW-OT-WEEKDAY-3H-EXACT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art24",
+        "LAW-SPEC#Case2"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "48000",
+        "dayType": "weekday",
+        "otHours": "3",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "hourlyRateCents": "20000",
+        "otPayTwd": "867",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "hourly = 48000 / 240 = 200.00 TWD",
+        "first 2h: 200 * (4/3) * 2 = 1600/3; 3rd h: 200 * (5/3) * 1 = 1000/3",
+        "sum = 2600/3 = 866.6666... -> CEIL = 867 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-RESTDAY-8H-EXACT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art24",
+        "LAW-SPEC#Case3"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "48000",
+        "dayType": "restday",
+        "otHours": "8",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "otPayTwd": "2534",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "hourly = 48000 / 240 = 200.00 TWD",
+        "first 2h: 1600/3; hours 3-8 (6h): 200 * (5/3) * 6 = 6000/3",
+        "sum = 7600/3 = 2533.3333... -> CEIL = 2534 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-WEEKDAY-2H-DECIMAL",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art24",
+        "tw-labor-audit/tools/verify.mjs"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "dayType": "weekday",
+        "otHours": "2",
+        "multiplierMode": "decimal"
+      },
+      "expected": {
+        "hourlyRateCents": "15000",
+        "otPayTwd": "402",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "hourly = 36000 / 240 = 150 TWD",
+        "decimal practical rounding mode: 150 * 1.34 * 2 = 402.00 -> CEIL = 402 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-RESTDAY-10H-DECIMAL",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art24",
+        "S7"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "dayType": "restday",
+        "otHours": "10",
+        "multiplierMode": "decimal"
+      },
+      "expected": {
+        "otPayTwd": "2706",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "hourly = 150 TWD",
+        "2*1.34*150 (402) + 6*1.67*150 (1503) + 2*2.67*150 (801) = 2706 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-HOLIDAY-1H-MONTHLY",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art39",
+        "S8"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "dayType": "holiday",
+        "otHours": "1",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "otPayTwd": "1200",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "Monthly worker working <= 8h on national holiday gets +1 full day (8h)",
+        "150 * 8 = 1200 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-HOLIDAY-9H-HOURLY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2027",
+      "evaluationDate": "2027-02-01",
+      "sourceRefs": [
+        "S1",
+        "S2#Art39",
+        "S8"
+      ],
+      "input": {
+        "payType": "hourly",
+        "hourlyWage": "210",
+        "dayType": "holiday",
+        "otHours": "9",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "belowMinimum": false,
+        "otPayTwd": "3640",
+        "exceedsDailyLimit": false
+      },
+      "derivation": [
+        "Hourly worker 8h @ 2.0x = 210 * 2 * 8 = 3360 TWD",
+        "9th hour @ 4/3 = 210 * 4/3 = 280 TWD",
+        "sum = 3360 + 280 = 3640 TWD"
+      ]
+    },
+    {
+      "id": "TW-OT-WEEKDAY-4.5H-LIMIT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art24",
+        "S2#Art32"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "dayType": "weekday",
+        "otHours": "4.5",
+        "multiplierMode": "exact"
+      },
+      "expected": {
+        "otPayTwd": "1025",
+        "exceedsDailyLimit": true
+      },
+      "derivation": [
+        "hourly = 150 TWD; 2h * 4/3 * 150 = 400; 2.5h * 5/3 * 150 = 625",
+        "sum = 1025 TWD; 4.5h > 4h triggers Art. 32 12h daily cap warning"
+      ]
+    },
+    {
+      "id": "TW-LEAVE-5Y-15Y-CASHOUT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art38",
+        "S6",
+        "LAW-SPEC#Case4"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "tenureYears": "15",
+        "tenureMonths": "0",
+        "tenureDays": "0",
+        "usedDays": "200"
+      },
+      "expected": {
+        "annualLeaveCurrentDays": "21",
+        "anniversaryTotalDays": "234",
+        "unusedDaysCenti": "3400",
+        "leaveCashOutTwd": "40800"
+      },
+      "derivation": [
+        "15y current grant = min(30, 15 + 15 - 9) = 21 days",
+        "cumulative = 3+7+10+14+14+(5*15)+(16+17+18+19+20+21) = 123 + 111 = 234 days",
+        "unused = 234 - 200 = 34 days; daily = 36000/30 = 1200 -> cash-out = 40800 TWD"
+      ]
+    },
+    {
+      "id": "TW-LEAVE-25Y-MAX30",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art38",
+        "LAW-SPEC#Case4"
+      ],
+      "input": {
+        "payType": "monthly",
+        "monthlyWage": "36000",
+        "tenureYears": "25",
+        "tenureMonths": "0",
+        "tenureDays": "0",
+        "usedDays": "498"
+      },
+      "expected": {
+        "annualLeaveCurrentDays": "30",
+        "anniversaryTotalDays": "498",
+        "unusedDaysCenti": "0",
+        "leaveCashOutTwd": "0"
+      },
+      "derivation": [
+        "24y cum = 123 + (16+30)*15/2 = 468; 25y adds 30 (cap) -> 498 days",
+        "used 498 -> unused 0, cash-out 0 TWD"
+      ]
+    },
+    {
+      "id": "TW-SEV-14Y-CAPPED-288K",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S2#Art16",
+        "S3#Art12",
+        "LAW-SPEC#Case5"
+      ],
+      "input": {
+        "tenureYears": "14",
+        "tenureMonths": "0",
+        "tenureDays": "0",
+        "avgMonthlyWage": "48000",
+        "actualNoticeDays": "0"
+      },
+      "expected": {
+        "severanceCapped": true,
+        "sevBaseMonths10k": "60000",
+        "severancePayTwd": "288000",
+        "statutoryNoticeDays": "30",
+        "shortNoticeDays": "30",
+        "noticePayTwd": "48000",
+        "totalSeveranceAndNoticeTwd": "336000"
+      },
+      "derivation": [
+        "14y -> 14 * 0.5 = 7.0 months capped at 6.0000 months",
+        "severance = 6 * 48000 = 288000 TWD; notice >=3y = 30d -> 48000 TWD; total = 336000 TWD"
+      ]
+    },
+    {
+      "id": "TW-SEV-3Y6M-73500-NOTICE-42K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "tw-labor-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S2#Art16",
+        "S3#Art12",
+        "LAW-SPEC#Case5"
+      ],
+      "input": {
+        "tenureYears": "3",
+        "tenureMonths": "6",
+        "tenureDays": "0",
+        "avgMonthlyWage": "42000",
+        "actualNoticeDays": "0"
+      },
+      "expected": {
+        "severanceCapped": false,
+        "sevBaseMonths10k": "17500",
+        "severancePayTwd": "73500",
+        "statutoryNoticeDays": "30",
+        "shortNoticeDays": "30",
+        "noticePayTwd": "42000",
+        "totalSeveranceAndNoticeTwd": "115500"
+      },
+      "derivation": [
+        "molDays30 = 3*360 + 6*30 = 1260; baseMonths = 1260/720 = 1.7500",
+        "severance = 42000 * 1260 / 720 = 73500 TWD; notice = 30d -> 42000 TWD; total = 115500 TWD"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "TW-LABOR-AMOUNT-001: Whole non-negative TWD salary up to 100,000,000 rejecting negatives, decimals, and malformed grouping",
+      "digits": 0,
+      "decimal": ".",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "100000000",
+      "grouped": [
+        "36,000",
+        36000
+      ],
+      "extra": [
+        [
+          "29500",
+          29500
+        ],
+        [
+          "30900",
+          30900
+        ],
+        [
+          "1.5",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "100000001",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "monthlyWageField": {
+        "basis": "TW-LABOR-FIELD-WAGE-001: Invalid monthlyWage retracts otPayTwd and recovers cleanly",
+        "field": "monthlyWage",
+        "outputId": "otPayTwd",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "48000",
+          534
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "1.5",
+            null
+          ],
+          [
+            "100000001",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "48000",
+            534
+          ]
+        ]
+      },
+      "otHoursField": {
+        "basis": "TW-LABOR-FIELD-HOURS-001: Overtime hours accept up to 2 decimal places (0..24) and reject negatives, excess precision, or >24h",
+        "field": "otHours",
+        "outputId": "otPayTwd",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "2",
+          400
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.5",
+            null
+          ],
+          [
+            "2.125",
+            null
+          ],
+          [
+            "24.5",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "3",
+            650
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "minWage2026Boundary": {
+        "basis": "TW-MINWAGE-2026: Monthly wage statutory floor is NT$29,500",
+        "field": "monthlyWage",
+        "outputId": "belowMinimum",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "29499"
+          },
+          true
+        ],
+        "at": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "29500"
+          },
+          false
+        ],
+        "after": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "29501"
+          },
+          false
+        ]
+      },
+      "minWage2027Boundary": {
+        "basis": "TW-MINWAGE-2027: Monthly wage statutory floor rises to NT$30,900 on 2027-01-01",
+        "field": "monthlyWage",
+        "outputId": "belowMinimum",
+        "evaluationDate": "2027-01-01",
+        "before": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "30899"
+          },
+          true
+        ],
+        "at": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "30900"
+          },
+          false
+        ],
+        "after": [
+          {
+            "payType": "monthly",
+            "monthlyWage": "30901"
+          },
+          false
+        ]
+      },
+      "severanceCapBoundary": {
+        "basis": "LPA-ART12-CAP: New-system severance caps at 6 months (12 full service years)",
+        "field": "tenureYears",
+        "outputId": "severanceCapped",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          {
+            "tenureYears": "11",
+            "tenureMonths": "11",
+            "tenureDays": "29"
+          },
+          false
+        ],
+        "at": [
+          {
+            "tenureYears": "12",
+            "tenureMonths": "0",
+            "tenureDays": "0"
+          },
+          false
+        ],
+        "after": [
+          {
+            "tenureYears": "12",
+            "tenureMonths": "0",
+            "tenureDays": "1"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

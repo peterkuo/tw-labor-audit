@@ -233,7 +233,8 @@ async function runBrowserSmoke() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const url = `http://127.0.0.1:${port}/`;
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch({channel:'chrome'});
+  await (await browser.newBrowserCDPSession()).send('Browser.setDownloadBehavior',{behavior:'deny'});
   const failures = [];
   let checkedButtons = 0;
   let checkedLocales = 0;

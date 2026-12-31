@@ -3,6 +3,22 @@
 // Taiwan Labor Standards Act (Arts. 16, 24, 38, 39) & Labor Pension Act (Art. 12)
 // Pure calculation engine — zero DOM dependencies, deterministic UTC date math.
 (function (root) {
+  const LAW_META = Object.freeze({
+    region: 'TW',
+    taxYear: '2027',
+    effectiveFrom: '2026-01-01',
+    effectiveTo: '2027-12-31',
+    reviewDue: '2027-12-31',
+    authority: '勞動部',
+    officialUrl: 'https://www.mol.gov.tw/1607/28162/28166/28180/99861/28184/29016/post'
+  });
+
+  // Annual data checkpoint, not a certification of current rates.
+  function isLawReviewDue(now = new Date()) {
+    const day = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    return day > Number(LAW_META.reviewDue.replaceAll('-', ''));
+  }
+
   const TW_LABOR_2026 = Object.freeze({
     year: 2026,
     rocYear: 115,
@@ -14,6 +30,24 @@
     monthHours: 240,
     maxSeveranceMonths: 6
   });
+
+  const TW_LABOR_2027 = Object.freeze({
+    year: 2027,
+    rocYear: 116,
+    effectiveDate: '2027-01-01',
+    minMonthlyWage: 30900,
+    minHourlyWage: 205,
+    monthDays: 30,
+    dailyHours: 8,
+    monthHours: 240,
+    maxSeveranceMonths: 6
+  });
+
+  function getMinWageForDate(dateOrYear) {
+    const s = String(dateOrYear ?? '2026');
+    if (s.startsWith('2027')) return TW_LABOR_2027;
+    return TW_LABOR_2026;
+  }
 
   function roundMoneyCeil(amount) {
     if (!Number.isFinite(amount) || amount <= 0) return 0;
@@ -32,45 +66,48 @@
     const payType = input?.payType === 'hourly' ? 'hourly' : 'monthly';
     const monthlyWage = Math.max(0, Number(input?.monthlyWage) || 0);
     const hourlyInput = Math.max(0, Number(input?.hourlyWage) || 0);
+    const rule = getMinWageForDate(input?.evaluationDate || input?.lawYear);
 
     if (payType === 'hourly') {
       return {
         payType,
+        lawYear: rule.year,
         baseInput: hourlyInput,
         hourlyRate: hourlyInput,
-        dailyRate: hourlyInput * TW_LABOR_2026.dailyHours,
-        belowMinimum: hourlyInput > 0 && hourlyInput < TW_LABOR_2026.minHourlyWage,
-        minimumAmount: TW_LABOR_2026.minHourlyWage
+        dailyRate: hourlyInput * rule.dailyHours,
+        belowMinimum: hourlyInput > 0 && hourlyInput < rule.minHourlyWage,
+        minimumAmount: rule.minHourlyWage
       };
     }
 
-    const hourlyRate = monthlyWage / TW_LABOR_2026.monthHours;
+    const hourlyRate = monthlyWage / rule.monthHours;
     return {
       payType,
+      lawYear: rule.year,
       baseInput: monthlyWage,
       hourlyRate,
-      dailyRate: monthlyWage / TW_LABOR_2026.monthDays,
-      belowMinimum: monthlyWage > 0 && monthlyWage < TW_LABOR_2026.minMonthlyWage,
-      minimumAmount: TW_LABOR_2026.minMonthlyWage
+      dailyRate: monthlyWage / rule.monthDays,
+      belowMinimum: monthlyWage > 0 && monthlyWage < rule.minMonthlyWage,
+      minimumAmount: rule.minMonthlyWage
     };
   }
 
   function getMultipliers(mode) {
-    if (mode === 'exact') {
+    if (mode === 'decimal') {
       return {
-        mode: 'exact',
-        m1: 4 / 3,
-        m2: 5 / 3,
-        m3: 8 / 3,
-        labels: { m1: '4/3', m2: '5/3', m3: '8/3' }
+        mode: 'decimal',
+        m1: 1.34,
+        m2: 1.67,
+        m3: 2.67,
+        labels: { m1: '1.34', m2: '1.67', m3: '2.67' }
       };
     }
     return {
-      mode: 'decimal',
-      m1: 1.34,
-      m2: 1.67,
-      m3: 2.67,
-      labels: { m1: '1.34', m2: '1.67', m3: '2.67' }
+      mode: 'exact',
+      m1: 4 / 3,
+      m2: 5 / 3,
+      m3: 8 / 3,
+      labels: { m1: '4/3', m2: '5/3', m3: '8/3' }
     };
   }
 
@@ -295,7 +332,7 @@
 
     for (let y = startYear; y <= endYear; y++) {
       const yStart = new Date(Date.UTC(y, 0, 1));
-      const yEndExcl = new Date(Date.UTC(y + 1, 0, 1));
+      const yEndExcl = y === endYear ? effectiveEnd : new Date(Date.UTC(y + 1, 0, 1));
       let earnedInYear = 0;
 
       for (const item of schedule) {
@@ -399,7 +436,11 @@
   }
 
   const api = {
+    LAW_META,
+    isLawReviewDue,
     TW_LABOR_2026,
+    TW_LABOR_2027,
+    getMinWageForDate,
     calcHourlyRate,
     getMultipliers,
     calcOvertimeEntry,

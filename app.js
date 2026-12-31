@@ -4,6 +4,9 @@
   const el = id => document.getElementById(id);
   const storageLangKey = 'tw-labor-audit.language';
   const storageStateKey = 'tw-labor-audit.state.v1';
+  const calcEngine = CalculatorKit.createCalculatorEngine(CalculatorDescriptor);
+  const bigToNum = v => Number(typeof v === 'bigint' ? v : BigInt(v || 0));
+  const evalDateForYear = year => year === '2026' ? '2026-06-01' : '2027-01-01';
 
   const language = el('language');
   const dialog = document.querySelector('dialog');
@@ -75,13 +78,14 @@
     const today = todayIso();
     return {
       schemaVersion: 1,
+      lawYear: '2027',
       activeTab: 'overtime',
       payType: 'monthly',
       monthlyWage: 36000,
       hourlyWage: 200,
       dayType: 'weekday',
       otHours: 2,
-      multiplierMode: 'decimal',
+      multiplierMode: 'exact',
       paidAmount: '',
       otLog: [],
       startDate: '2024-03-15',
@@ -97,6 +101,7 @@
     const def = defaultState();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
     const s = { ...def };
+    if (raw.lawYear === '2026' || raw.lawYear === '2027') s.lawYear = raw.lawYear;
     if (['overtime', 'leave', 'severance'].includes(raw.activeTab)) s.activeTab = raw.activeTab;
     if (raw.payType === 'hourly' || raw.payType === 'monthly') s.payType = raw.payType;
     if (Number.isFinite(Number(raw.monthlyWage)) && Number(raw.monthlyWage) >= 0) s.monthlyWage = Number(raw.monthlyWage);
@@ -104,16 +109,18 @@
     if (['weekday', 'restday', 'holiday'].includes(raw.dayType)) s.dayType = raw.dayType;
     if (Number.isFinite(Number(raw.otHours)) && Number(raw.otHours) >= 0 && Number(raw.otHours) <= 24) s.otHours = Number(raw.otHours);
     if (raw.multiplierMode === 'exact' || raw.multiplierMode === 'decimal') s.multiplierMode = raw.multiplierMode;
+    else if (Object.hasOwn(raw, 'schemaVersion')) s.multiplierMode = 'exact';
     if (raw.paidAmount !== undefined && raw.paidAmount !== null && String(raw.paidAmount).trim() !== '' && Number.isFinite(Number(raw.paidAmount))) {
       s.paidAmount = String(Math.max(0, Number(raw.paidAmount)));
     }
     if (Array.isArray(raw.otLog)) {
-      s.otLog = raw.otLog.slice(0, 60).filter(item =>
+      s.otLog = raw.otLog.filter(item =>
         item && typeof item === 'object' &&
         ['weekday', 'restday', 'holiday'].includes(item.dayType) &&
         Number.isFinite(Number(item.hours)) && Number(item.hours) > 0 &&
         Number.isFinite(Number(item.totalPay)) && Number(item.totalPay) >= 0
-      ).map(item => ({
+      ).map((item, index) => ({
+        id: typeof item.id === 'string' && item.id.trim() ? item.id : 'legacy-' + index,
         dayType: item.dayType,
         hours: Number(item.hours),
         multiplierMode: item.multiplierMode === 'exact' ? 'exact' : 'decimal',
@@ -142,10 +149,116 @@
 
   let state = loadState();
 
-  function saveState() {
-    try {
-      localStorage.setItem(storageStateKey, JSON.stringify(state));
-    } catch {}
+  // All changes, including unrelated form saves, re-read storage inside the same lock.
+  function equal(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
+  const form = ({otLog, ...fields}) => fields;
+  let lastForm = form(state);
+
+  // A Web Lock can be granted before another renderer sees the previous write.
+  // Hold a revision marker while the writer is alive; never write past a stale view.
+  const marker = storageStateKey + ':revision:';
+  let retire;
+  async function advertise(revision) {
+    const previous = retire;
+    await new Promise((ready, reject) => {
+      navigator.locks.request(marker + revision, {mode: 'shared'}, () =>
+        new Promise(release => {
+          retire = release;
+          previous?.();
+          ready();
+        })
+      ).catch(reject);
+    });
+  }
+
+  async function readCurrent() {
+    const {held} = await navigator.locks.query();
+    const required = Math.max(0, ...held.filter(x => x.name.startsWith(marker))
+      .map(x => Number(x.name.slice(marker.length))));
+    for (let i = 0; i < 10; i++) {
+      const raw = localStorage.getItem(storageStateKey);
+      let value = null;
+      if (raw !== null) {
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          throw new Error('Unreadable log. Original data retained.');
+        }
+        if (!value || typeof value !== 'object' || Array.isArray(value) ||
+            (value.otLog !== undefined && (!Array.isArray(value.otLog) ||
+             sanitizeState(value).otLog.length !== value.otLog.length))) {
+          throw new Error('Unexpected log format. Original data retained.');
+        }
+      }
+      const revision = Number.isSafeInteger(value?.revision) ? value.revision : 0;
+      if (revision >= required) return {...sanitizeState(value), revision};
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error('Log revision unavailable');
+  }
+
+  function saveState(change = null, replaceForm = false) {
+    const draft = form(state);
+    const patch = Object.fromEntries(Object.entries(draft).filter(([k,v]) => replaceForm || lastForm[k] !== v));
+    lastForm = draft;
+    const fail = () => {
+      if (lastForm === draft) lastForm = {};
+      showToast((messages[currentLang] || messages.en).logSaveFailed, 4500);
+      return false;
+    };
+    if (!navigator.locks?.request || !navigator.locks.query) return Promise.resolve(fail());
+    return navigator.locks.request(storageStateKey, async () => {
+      try {
+        const latest = await readCurrent();
+        const rows = change ? change(latest.otLog) : latest.otLog;
+        if (!rows) {
+          state.otLog = latest.otLog;
+          renderAll();
+          showToast((messages[currentLang] || messages.en).logConflict, 4500);
+          return false;
+        }
+        const next = {...latest, ...patch, otLog: rows, revision: latest.revision + 1};
+        localStorage.setItem(storageStateKey, JSON.stringify(next));
+        await advertise(next.revision);
+        if (!equal(rows, state.otLog)) {
+          state.otLog = rows;
+          renderAll();
+        }
+        return true;
+      } catch { return fail(); }
+    }).catch(fail);
+  }
+
+  window.addEventListener('storage', event => {
+    if ((event.key !== null && event.key !== storageStateKey) || !navigator.locks) return;
+    navigator.locks.request(storageStateKey, async () => {
+      let rows;
+      try {
+        rows = (await readCurrent()).otLog;
+      } catch { return; }
+      if (!equal(rows, state.otLog)) {
+        state.otLog = rows;
+        renderAll();
+      }
+    });
+  });
+
+  async function replaceState(next, expected) {
+    const previous = state;
+    state = next;
+    const ok = await saveState(rows => equal(rows, expected) ? next.otLog : null, true);
+    if (!ok) {
+      state = {...previous, otLog: state.otLog};
+      lastForm = form(state);
+    }
+    syncInputsFromState();
+    renderAll();
+    return ok;
   }
 
   window.hasUnsavedWork = () => state.otLog.length > 0;
@@ -165,6 +278,7 @@
     currentLang = messages[code] ? code : 'en';
     const t = messages[currentLang];
     document.documentElement.lang = currentLang;
+    el('lawReview').hidden = !LaborEngine.isLawReviewDue();
     document.documentElement.dir = 'ltr';
     document.title = t.appTitle;
     language.options[0].textContent = t.auto;
@@ -214,6 +328,7 @@
   });
 
   function syncInputsFromState() {
+    if (el('lawYearSelect')) el('lawYearSelect').value = state.lawYear;
     el('wageInput').value = state.payType === 'monthly' ? state.monthlyWage : state.hourlyWage;
     el('otHours').value = state.otHours;
     el('paidAmount').value = state.paidAmount;
@@ -224,6 +339,14 @@
     el('sevEndDate').value = state.endDate;
     el('sevAvgWage').value = state.avgWage;
     el('sevNoticeDate').value = state.noticeDate;
+  }
+
+  if (el('lawYearSelect')) {
+    el('lawYearSelect').onchange = () => {
+      state.lawYear = el('lawYearSelect').value === '2026' ? '2026' : '2027';
+      saveState();
+      renderAll();
+    };
   }
 
   function setActiveTab(tab) {
@@ -366,17 +489,18 @@
   }
 
   function computeCurrentAudits() {
-    const rateInfo = LaborEngine.calcHourlyRate(state);
-    const ot = LaborEngine.calcOvertimeEntry({
+    const evalDate = evalDateForYear(state.lawYear);
+    const tenure = LaborEngine.calcServiceTenure(state.startDate, state.endDate);
+    const baseOt = LaborEngine.calcOvertimeEntry({
       payType: state.payType,
       monthlyWage: state.monthlyWage,
       hourlyWage: state.hourlyWage,
       dayType: state.dayType,
       hours: state.otHours,
-      multiplierMode: state.multiplierMode
+      multiplierMode: state.multiplierMode,
+      evaluationDate: evalDate
     });
-    const logSum = state.otLog.reduce((s, x) => s + x.totalPay, 0);
-    const leave = LaborEngine.calcAnnualLeaveAudit({
+    const baseLeave = LaborEngine.calcAnnualLeaveAudit({
       payType: state.payType,
       monthlyWage: state.monthlyWage,
       hourlyWage: state.hourlyWage,
@@ -384,15 +508,65 @@
       endDate: state.endDate,
       usedDays: state.usedDays
     });
-    const sev = LaborEngine.calcSeveranceAudit({
+    const baseSev = LaborEngine.calcSeveranceAudit({
       startDate: state.startDate,
       endDate: state.endDate,
       avgMonthlyWage: state.avgWage,
       noticeDate: state.noticeDate
     });
+
+    const kitRes = calcEngine.evaluate({
+      payType: state.payType,
+      monthlyWage: String(Math.round(Math.max(0, Number(state.monthlyWage) || 0))),
+      hourlyWage: String(Math.round(Math.max(0, Number(state.hourlyWage) || 0))),
+      dayType: state.dayType,
+      otHours: String(Number(state.otHours || 0).toFixed(2).replace(/\.?0+$/, '') || '0'),
+      multiplierMode: state.multiplierMode,
+      tenureYears: String(tenure.valid ? Math.min(80, tenure.years) : 0),
+      tenureMonths: String(tenure.valid ? tenure.months : 0),
+      tenureDays: String(tenure.valid ? Math.min(30, tenure.days) : 0),
+      usedDays: String(Number(state.usedDays || 0).toFixed(2).replace(/\.?0+$/, '') || '0'),
+      avgMonthlyWage: String(Math.round(Math.max(0, Number(state.avgWage) || 0))),
+      actualNoticeDays: String(baseSev.valid ? Math.min(3650, baseSev.actualNoticeDays) : 0)
+    }, { evaluationDate: evalDate });
+
+    const out = kitRes.actionsAllowed ? kitRes.snapshot.outputs : null;
+    const rateInfo = LaborEngine.calcHourlyRate({ ...state, evaluationDate: evalDate });
+    if (out) {
+      rateInfo.minimumAmount = bigToNum(out.minWageThreshold);
+      rateInfo.belowMinimum = Boolean(out.belowMinimum);
+    }
+
+    const ot = out ? {
+      ...baseOt,
+      belowMinimum: Boolean(out.belowMinimum),
+      minimumAmount: bigToNum(out.minWageThreshold),
+      exceedsDailyLimit: Boolean(out.exceedsDailyLimit),
+      totalPay: bigToNum(out.otPayTwd)
+    } : { ...baseOt, totalPay: 0 };
+
+    const logSum = state.otLog.reduce((s, x) => s + x.totalPay, 0);
+    const leave = (baseLeave.valid && out) ? {
+      ...baseLeave,
+      anniversaryTotalDays: bigToNum(out.anniversaryTotalDays),
+      unusedStatutoryDays: bigToNum(out.unusedDaysCenti) / 100,
+      cashOutAmount: bigToNum(out.leaveCashOutTwd)
+    } : baseLeave;
+
+    const sev = (baseSev.valid && out) ? {
+      ...baseSev,
+      capped: Boolean(out.severanceCapped),
+      baseMonths: bigToNum(out.sevBaseMonths10k) / 10000,
+      severancePay: bigToNum(out.severancePayTwd),
+      statutoryNoticeDays: bigToNum(out.statutoryNoticeDays),
+      shortNoticeDays: bigToNum(out.shortNoticeDays),
+      noticePay: bigToNum(out.noticePayTwd),
+      totalSeveranceAndNotice: bigToNum(out.totalSeveranceAndNoticeTwd)
+    } : baseSev;
+
     const combinedTotal = (sev.valid ? sev.totalSeveranceAndNotice : 0) +
       (leave.valid ? leave.cashOutAmount : 0) + logSum;
-    return { rateInfo, ot, logSum, leave, sev, combinedTotal };
+    return { rateInfo, ot, logSum, leave, sev, combinedTotal, kitValid: Boolean(out) };
   }
 
   function formatTenure(t, tenure) {
@@ -404,10 +578,14 @@
 
   function renderAll() {
     const t = messages[currentLang] || messages.en;
-    const { rateInfo, ot, logSum, leave, sev, combinedTotal } = computeCurrentAudits();
+    const { rateInfo, ot, logSum, leave, sev, combinedTotal, kitValid } = computeCurrentAudits();
 
-    // Active tab state
+    // Active tab & law year state
     setActiveTab(state.activeTab);
+    if (el('lawYearSelect')) el('lawYearSelect').value = state.lawYear;
+    if (el('regionPill')) {
+      el('regionPill').textContent = state.lawYear === '2026' ? t.regionPill2026 : t.regionPill2027;
+    }
 
     // Wage section
     if (state.payType === 'monthly') {
@@ -421,7 +599,10 @@
     el('derivedDailyVal').textContent = `${t.derivedDaily}: NT$${formatDec(rateInfo.dailyRate)}`;
     const minWarn = el('minWageWarn');
     if (rateInfo.belowMinimum) {
-      minWarn.textContent = state.payType === 'monthly' ? t.minWageWarnMonthly : t.minWageWarnHourly;
+      const tpl = state.payType === 'monthly' ? t.minWageWarnMonthly : t.minWageWarnHourly;
+      minWarn.textContent = tpl
+        .replace('{year}', String(state.lawYear))
+        .replace('{amount}', Number(rateInfo.minimumAmount).toLocaleString('en-US'));
       minWarn.hidden = false;
     } else {
       minWarn.hidden = true;
@@ -435,7 +616,13 @@
     if (state.multiplierMode === 'decimal') setSeg('multDecimal', ['multExact']);
     else setSeg('multExact', ['multDecimal']);
 
-    el('otResultValue').textContent = formatNtd(ot.totalPay);
+    for (const chip of document.querySelectorAll('.hour-chip')) {
+      const active = Number(chip.dataset.hours) === Number(state.otHours);
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+
+    el('otResultValue').textContent = kitValid ? formatNtd(ot.totalPay) : '—';
     el('dailyLimitWarn').hidden = !ot.exceedsDailyLimit;
 
     const breakdownList = el('otBreakdown');
@@ -462,7 +649,7 @@
       shortfallRow.classList.toggle('underpaid', diff < 0);
       el('otShortfallVal').textContent = diff < 0
         ? `${t.shortfallUnder}${Math.abs(diff).toLocaleString('en-US')}`
-        : `${t.shortfallOk}${diff.toLocaleString('en-US')})`;
+        : t.shortfallOk.replace('{amount}', diff.toLocaleString('en-US'));
     } else {
       shortfallRow.hidden = true;
     }
@@ -495,9 +682,10 @@
       rm.textContent = '×';
       rm.setAttribute('aria-label', `${t.clear} #${idx + 1}`);
       rm.onclick = () => {
-        state.otLog.splice(idx, 1);
-        saveState();
-        renderAll();
+        saveState(rows => {
+          const current = rows.find(row => row.id === item.id);
+          return equal(current, item) ? rows.filter(row => row.id !== item.id) : null;
+        });
       };
       right.append(amt, rm);
       li.append(meta, right);
@@ -544,7 +732,7 @@
         td1.textContent = String(row.year);
         const td2 = document.createElement('td');
         td2.className = 'num';
-        td2.textContent = String(row.days);
+        td2.textContent = Number(row.days).toFixed(2);
         tr.append(td1, td2);
         calBody.append(tr);
       }
@@ -585,56 +773,63 @@
   }
 
   el('addLogBtn').onclick = () => {
-    const ot = LaborEngine.calcOvertimeEntry({
+    const evalDate = evalDateForYear(state.lawYear);
+    const kitRes = calcEngine.evaluate({
       payType: state.payType,
-      monthlyWage: state.monthlyWage,
-      hourlyWage: state.hourlyWage,
+      monthlyWage: String(Math.round(Math.max(0, Number(state.monthlyWage) || 0))),
+      hourlyWage: String(Math.round(Math.max(0, Number(state.hourlyWage) || 0))),
       dayType: state.dayType,
-      hours: state.otHours,
-      multiplierMode: state.multiplierMode
-    });
-    if (ot.hours <= 0 || ot.totalPay <= 0) return;
-    state.otLog.push({
-      dayType: ot.dayType,
-      hours: ot.hours,
-      multiplierMode: ot.multiplierMode,
-      totalPay: ot.totalPay
-    });
-    saveState();
-    renderAll();
+      otHours: String(Number(state.otHours || 0).toFixed(2).replace(/\.?0+$/, '') || '0'),
+      multiplierMode: state.multiplierMode,
+      tenureYears: '0',
+      tenureMonths: '0',
+      tenureDays: '0',
+      usedDays: '0',
+      avgMonthlyWage: String(Math.round(Math.max(0, Number(state.avgWage) || 0))),
+      actualNoticeDays: '0'
+    }, { evaluationDate: evalDate });
+    if (!kitRes.actionsAllowed) return;
+    const totalPay = bigToNum(kitRes.snapshot.outputs.otPayTwd);
+    const hours = Number(state.otHours) || 0;
+    if (hours <= 0 || totalPay <= 0) return;
+    const entry = {
+      id: crypto.randomUUID(),
+      dayType: state.dayType,
+      hours,
+      multiplierMode: state.multiplierMode,
+      totalPay
+    };
+    saveState(rows => [...rows, entry]);
   };
 
-  el('clearLogBtn').onclick = () => {
+  el('clearLogBtn').onclick = async () => {
     if (state.otLog.length === 0) return;
     const prevLog = state.otLog.slice();
-    state.otLog = [];
-    saveState();
-    renderAll();
+    if (!await saveState(rows => equal(rows, prevLog) ? [] : null)) return;
     const t = messages[currentLang] || messages.en;
-    showToast(t.toastReset, 4500, () => {
-      state.otLog = prevLog;
-      saveState();
-      renderAll();
+    showToast(t.toastReset, 4500, async () => {
+      if (!await saveState(rows => rows.length ? null : prevLog)) return;
       showToast((messages[currentLang] || messages.en).toastRestored, 1800);
     });
   };
 
-  el('sampleBtn').onclick = () => {
+  el('sampleBtn').onclick = async () => {
     const today = todayIso();
-    state = {
+    const sample = {
       schemaVersion: 1,
+      lawYear: state.lawYear,
       activeTab: state.activeTab,
       payType: 'monthly',
       monthlyWage: 42000,
       hourlyWage: 220,
       dayType: 'restday',
       otHours: 4,
-      multiplierMode: 'decimal',
+      multiplierMode: 'exact',
       paidAmount: '1500',
       otLog: [
-        { dayType: 'weekday', hours: 2, multiplierMode: 'decimal', totalPay: 469 },
-        { dayType: 'restday', hours: 4, multiplierMode: 'decimal', totalPay: 1054 },
-        { dayType: 'holiday', hours: 6, multiplierMode: 'decimal', totalPay: 1400 }
+        { dayType: 'weekday', hours: 2, multiplierMode: 'exact', totalPay: 467 },
+        { dayType: 'restday', hours: 4, multiplierMode: 'exact', totalPay: 1050 },
+        { dayType: 'holiday', hours: 6, multiplierMode: 'exact', totalPay: 1400 }
       ],
       startDate: '2023-07-01',
       endDate: today,
@@ -643,25 +838,17 @@
       avgWageCustom: true,
       noticeDate: today
     };
-    syncInputsFromState();
-    saveState();
-    renderAll();
+    sample.otLog.forEach(row => { row.id = crypto.randomUUID(); });
+    if (!await replaceState(sample, state.otLog)) return;
     showToast((messages[currentLang] || messages.en).toastSample, 1800);
   };
 
-  el('resetBtn').onclick = () => {
+  el('resetBtn').onclick = async () => {
     const snapshot = JSON.parse(JSON.stringify(state));
-    state = defaultState();
-    state.activeTab = snapshot.activeTab;
-    syncInputsFromState();
-    saveState();
-    renderAll();
+    if (!await replaceState({...defaultState(), activeTab: snapshot.activeTab}, snapshot.otLog)) return;
     const t = messages[currentLang] || messages.en;
-    showToast(t.toastReset, 4500, () => {
-      state = sanitizeState(snapshot);
-      syncInputsFromState();
-      saveState();
-      renderAll();
+    showToast(t.toastReset, 4500, async () => {
+      if (!await replaceState(sanitizeState(snapshot), [])) return;
       showToast((messages[currentLang] || messages.en).toastRestored, 1800);
     });
   };

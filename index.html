@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./labor-engine.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -25,7 +27,7 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main id="appMain">
+  <main data-region="TW" id="appMain">
     <header class="topbar">
       <div class="brand">
         <strong data-text="appTitle">TW Labor Audit</strong>
@@ -33,9 +35,19 @@
       </div>
       <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
+    <div id="lawReview" role="status" hidden><span data-text="lawReviewText">2026 minimum wage shown. Check the Ministry of Labor for updates.</span></div>
 
     <div class="utility-bar">
-      <span class="region-pill" data-text="regionPill">Taiwan Labor Standards Act · 2026 Min Wage NT$29,500 / NT$196 hr</span>
+      <div class="region-meta">
+        <span class="region-pill" id="regionPill" data-text="regionPill">Taiwan Labor Standards Act · 2027 Min Wage NT$30,900 / NT$205 hr</span>
+        <label class="year-picker" for="lawYearSelect">
+          <span class="sr-only" data-text="lawYearLabel">Law year</span>
+          <select id="lawYearSelect" aria-label="Law year">
+            <option value="2027" data-text="lawYear2027">2027 (116)</option>
+            <option value="2026" data-text="lawYear2026">2026 (115)</option>
+          </select>
+        </label>
+      </div>
       <div class="quick-actions">
         <button id="sampleBtn" type="button" class="pill-btn" data-text="loadSample">Load sample</button>
         <button id="resetBtn" type="button" class="pill-btn ghost-danger" data-text="reset">Reset</button>
@@ -71,7 +83,7 @@
     </section>
 
     <section id="panelOvertime" class="panel" role="tabpanel" aria-labelledby="tabOvertime">
-      <div class="card">
+      <div class="card input-card">
         <div class="field-group">
           <span class="field-label" data-text="dayTypeLabel">Day type</span>
           <div class="seg-group full" role="group" aria-label="Day type">
@@ -95,8 +107,8 @@
           <div class="field">
             <span class="field-label" data-text="multModeLabel">Rate rule</span>
             <div class="seg-group full" role="group" aria-label="Rate rule">
-              <button id="multDecimal" type="button" class="seg-btn active" aria-pressed="true" data-text="multDecimal">1.34 / 1.67 / 2.67</button>
-              <button id="multExact" type="button" class="seg-btn" aria-pressed="false" data-text="multExact">4/3 · 5/3 · 8/3</button>
+              <button id="multExact" type="button" class="seg-btn active" aria-pressed="true" data-text="multExact">4/3 · 5/3 · 8/3</button>
+              <button id="multDecimal" type="button" class="seg-btn" aria-pressed="false" data-text="multDecimal">1.34 / 1.67 / 2.67</button>
             </div>
             <label class="field inline-field" for="paidAmount">
               <span data-text="paidAmountLabel">Actual paid (optional, NT$)</span>
@@ -106,7 +118,7 @@
         </div>
       </div>
 
-      <div class="card result-card">
+      <div class="card result-card ot-result-card">
         <div class="result-top">
           <div>
             <span class="result-label" data-text="otResultLabel">Statutory overtime pay</span>
@@ -122,7 +134,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card log-card">
         <div class="card-head">
           <div>
             <span class="card-title" data-text="logTotalLabel">Monthly log total</span>
@@ -136,7 +148,7 @@
     </section>
 
     <section id="panelLeave" class="panel" role="tabpanel" aria-labelledby="tabLeave" hidden>
-      <div class="card">
+      <div class="card input-card">
         <div class="three-col">
           <label class="field" for="leaveStartDate">
             <span data-text="startDateLabel">Hire date</span>
@@ -154,7 +166,7 @@
         <p id="leaveDateError" class="warn-note" hidden data-text="dateError"></p>
       </div>
 
-      <div class="card result-card">
+      <div class="card result-card leave-result-card">
         <div class="result-top">
           <div>
             <span class="result-label" data-text="leaveResultLabel">Unused leave cash-out</span>
@@ -216,7 +228,7 @@
     </section>
 
     <section id="panelSeverance" class="panel" role="tabpanel" aria-labelledby="tabSeverance" hidden>
-      <div class="card">
+      <div class="card input-card">
         <div class="two-col">
           <label class="field" for="sevStartDate">
             <span data-text="startDateLabel">Hire date</span>
@@ -242,7 +254,7 @@
         <p id="sevDateError" class="warn-note" hidden data-text="dateError"></p>
       </div>
 
-      <div class="card result-card">
+      <div class="card result-card sev-result-card">
         <div class="result-top">
           <div>
             <span class="result-label" data-text="severanceResultLabel">Severance + notice pay</span>

@@ -382,6 +382,14 @@ test('LaborEngine annual leave anniversary vs calendar comparison follows LSA Ar
   });
   assert.equal(leaveJul.calendarYears[0].days, 0);
   assert.ok(Math.abs(leaveJul.calendarYears[1].days - 6.5) < 0.05);
+
+  // Final calendar year MUST clamp at effectiveEnd (never integrate past settlement date)
+  const leavePartial = LaborEngine.calcAnnualLeaveAudit({
+    payType: 'monthly', monthlyWage: 36000, startDate: '2024-03-15', endDate: '2027-01-01', usedDays: 7
+  });
+  const y2027 = leavePartial.calendarYears.find(r => r.year === 2027);
+  assert.ok(y2027 && y2027.days < 1, `Expected partial 2027 < 1d, got ${y2027?.days}`);
+  assert.ok(leavePartial.terminationTopUpDays > 0, 'Expected non-zero anniversary vs calendar gap');
 });
 
 test('LaborEngine new-system severance & notice period follow LPA Art. 12 & LSA Art. 16', () => {
@@ -407,4 +415,39 @@ test('LaborEngine new-system severance & notice period follow LPA Art. 12 & LSA 
   assert.equal(sevCap.severancePay, 300000);
   assert.equal(sevCap.shortNoticeDays, 0);
   assert.equal(sevCap.noticePay, 0);
+});
+
+test('annual source and review boundary', () => {
+  const law = createRequire(import.meta.url)('../labor-engine.js');
+  assert.equal(law.LAW_META.region, 'TW');
+  assert.equal(law.LAW_META.effectiveFrom, '2026-01-01');
+  assert.equal(law.LAW_META.effectiveTo, '2027-12-31');
+  assert.equal(law.LAW_META.reviewDue, '2027-12-31');
+  assert.equal(law.LAW_META.officialUrl, 'https://www.mol.gov.tw/1607/28162/28166/28180/99861/28184/29016/post');
+  assert.equal(law.calcHourlyRate({ payType: 'monthly', monthlyWage: 29500, evaluationDate: '2026-12-31' }).belowMinimum, false);
+  assert.equal(law.calcHourlyRate({ payType: 'monthly', monthlyWage: 29500, evaluationDate: '2027-01-01' }).belowMinimum, true);
+  assert.equal(law.calcHourlyRate({ payType: 'monthly', monthlyWage: 30900, evaluationDate: '2027-01-01' }).belowMinimum, false);
+  assert.equal(law.calcHourlyRate({ payType: 'hourly', hourlyWage: 204, evaluationDate: '2027-01-01' }).belowMinimum, true);
+  assert.equal(law.calcHourlyRate({ payType: 'hourly', hourlyWage: 205, evaluationDate: '2027-01-01' }).belowMinimum, false);
+  const dueAfter = new Date('2028-01-01T00:00:00');
+  assert.equal(law.isLawReviewDue(new Date('2027-12-31T23:59:59')), false);
+  assert.equal(law.isLawReviewDue(dueAfter), true);
+  assert.equal(law.getMultipliers().mode, 'exact');
+});
+
+test('calculator-kit bundle matches LaborEngine and passes all independent oracles', () => {
+  const CalculatorKit = require('../calc-kit.js');
+  const descriptor = require('../calc-descriptor.js');
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  const engine = CalculatorKit.createCalculatorEngine(descriptor);
+  assert.equal(descriptor.id, 'tw-labor-audit');
+  assert.equal(descriptor.inputs.find(i => i.id === 'multiplierMode').default, 'exact');
+  for (const oc of oracleDoc.cases) {
+    const res = engine.evaluate(oc.input, oc.evaluationDate ? { evaluationDate: oc.evaluationDate } : {});
+    assert.equal(res.actionsAllowed, true, oc.id + ' failed: ' + res.reason);
+    for (const [k, want] of Object.entries(oc.expected)) {
+      const got = typeof res.snapshot.outputs[k] === 'bigint' ? res.snapshot.outputs[k].toString() : res.snapshot.outputs[k];
+      assert.deepEqual(got, want, `${oc.id}.${k}`);
+    }
+  }
 });

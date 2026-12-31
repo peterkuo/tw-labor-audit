@@ -17,12 +17,12 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-:root { --top-gap: 40px; }
+:root { --top-gap: 18px; }
 @supports (height: 1svh) {
-  :root { --top-gap: clamp(40px, 6svh, 72px); }
+  :root { --top-gap: clamp(14px, 2.2svh, 24px); }
 }
 @media (max-height: 500px) {
-  :root { --top-gap: 28px; }
+  :root { --top-gap: 12px; }
 }
 
 body {
@@ -108,6 +108,39 @@ button:active { filter: brightness(0.92); }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.region-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.year-picker select {
+  width: auto;
+  min-width: 7.4rem;
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .region-pill {
@@ -219,11 +252,12 @@ button:active { filter: brightness(0.92); }
 
 .seg-btn {
   min-height: var(--tap-min);
-  padding: 6px 10px;
-  font-size: 0.88rem;
+  padding: 6px 8px;
+  font-size: 0.84rem;
   border-radius: 8px;
   background: transparent;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .seg-btn.active {
@@ -319,6 +353,13 @@ input[type="number"], input[type="date"], select {
   background: var(--bg);
   border: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
+}
+
+.hour-chip.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
 .mono {
@@ -627,9 +668,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 
 #toastUndoBtn {
-  min-height: 36px;
-  min-width: 44px;
-  padding: 4px 10px;
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+  padding: 6px 12px;
   border-radius: 999px;
   background: #ffffff24;
   color: #ffffff;
@@ -638,7 +679,18 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 640px) {
-  .wage-grid, .two-col, .three-col, .export-bar {
+  main { gap: 8px; }
+  .card { padding: 11px 12px; gap: 9px; border-radius: 14px; }
+  .utility-bar { flex-wrap: nowrap; gap: 6px; }
+  .region-meta { flex: 0 1 auto; }
+  .region-pill { display: none; }
+  .quick-actions { gap: 6px; flex-shrink: 0; }
+  .pill-btn, .year-picker select { font-size: 0.82rem; padding: 6px 10px; min-width: 44px; }
+  .wage-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr); gap: 8px; }
+  .derived-box { padding: 8px 10px; }
+  .derived-box output { font-size: 1.02rem; }
+  .panel > .result-card { order: -1; }
+  .two-col, .three-col, .export-bar {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -651,3 +703,56 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     scroll-behavior: auto !important;
   }
 }
+
+@media (min-width: 960px) {
+  main {
+    width: min(100%, 66rem);
+    gap: 10px;
+  }
+  .card {
+    padding: 12px 15px;
+    gap: 10px;
+  }
+  #panelOvertime {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    grid-template-areas:
+      "input result"
+      "input log";
+    align-items: start;
+  }
+  #panelOvertime > .input-card { grid-area: input; }
+  #panelOvertime > .input-card > .two-col {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+  }
+  #panelOvertime > .ot-result-card { grid-area: result; }
+  #panelOvertime > .log-card { grid-area: log; }
+
+  #panelLeave {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.98fr);
+    grid-template-areas:
+      "input result"
+      "tables result";
+    align-items: start;
+  }
+  #panelLeave > .input-card { grid-area: input; }
+  #panelLeave > .leave-result-card { grid-area: result; position: sticky; top: 14px; }
+  #panelLeave > .tables-row { grid-area: tables; }
+
+  #panelSeverance {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-areas: "input result";
+    align-items: start;
+  }
+  #panelSeverance > .input-card { grid-area: input; }
+  #panelSeverance > .sev-result-card { grid-area: result; }
+}
+
+@media (max-width: 600px) {
+  :root { --top-gap: 10px; }
+  .topbar { min-height: 44px; }
+}
+#lawReview { grid-column: 1 / -1; padding: 6px 10px; border-radius: 6px; background: #fff2c2; color: #604300; font-size: .875rem; overflow-wrap: anywhere; }
+#lawSource { color: inherit; }
