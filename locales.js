@@ -4,6 +4,9 @@
 // with safe fallback to en for non-TW locales. Public directory uses 18 locales.
 const messages = {
   "en": {
+    "heading": "Taiwan overtime & severance pay",
+    "pageTitle": "Taiwan Overtime & Severance Pay Calculator",
+    "summary": "Check overtime by day type using monthly or hourly pay. Estimate Taiwan new-system severance, notice periods and unused annual leave pay. Works offline.",
     "name": "English",
     "lawReviewText": "Showing 2026–2027 minimum wage rules. Check the Ministry of Labor for updates after 2027-12-31.",
     "appTitle": "TW Labor Audit",
@@ -137,6 +140,9 @@ const messages = {
     "errorFallback": "Something went wrong. You can reload or reset saved inputs."
   },
   "zh-TW": {
+    "heading": "台灣加班費與資遣費試算",
+    "pageTitle": "台灣加班費與資遣費試算｜特休未休工資、預告期間",
+    "summary": "輸入月薪或時薪，逐筆核對平日與休息日加班費。也可依年資試算新制資遣費、預告期間及特休未休工資。可離線使用，結果僅供參考。",
     "name": "繁體中文",
     "lawReviewText": "本工具涵蓋 2026–2027 年最低工資，2027-12-31 後請查看勞動部最新公告。",
     "appTitle": "勞基法驗算",

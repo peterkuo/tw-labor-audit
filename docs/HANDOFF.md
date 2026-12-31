@@ -75,32 +75,31 @@ try {
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs tw-labor-audit --sync --queue` 投遞至 `webApps` 待合批收錄。
 
-## v003 本機候選版
+## v003 台灣試算入口與加班明細保護（`origin/main` `601a214`）
+- 根頁保留自動選語。`?lang=zh-TW`、`?lang=en` 可直達。分享只帶工具網址與語言。不執行 JavaScript 的預覽會讀取繁中內容（含 `sitemap.xml`、`canonical`、`hreflang`、`og:*`）。
+- 試算範圍對照勞動部 https://calcr2.mol.gov.tw/Index 及 https://calcr2.mol.gov.tw/SeverancePay ，資遣僅標示新制。
+- TW-LABOR-AUDIT-P0-001 加班明細使用固定識別碼，鎖內重讀並比對版本。無法安全寫入、格式損壞或衝突時保留資料並提示。請先關閉舊分頁，已下載的舊檔不能自動升級。
+- R009 排除 v001 (`cd907af`) 及 v002 (`a9cbeb3`)。兩版皆將整份舊狀態寫回相同儲存鍵，跨頁可覆蓋明細，不再提供歷史下載（`tools/blocked-versions.json: ["v001", "v002"]`）。
 
-TW-LABOR-AUDIT-P0-001 加班明細使用固定 ID，鎖內重讀及比對版本，刪除衝突保留新值。2h 402 元及 3h 653 元逐筆驗證，網頁與離線各空表及既存各 10 輪，含第三頁、遲到事件、撤銷、鍵序、儲存失敗及無鎖。 初版離線並寫第 5 輪曾不一致，參照 T2 增加版本鎖後通過。原介面無編輯，採同 ID 遠端異動重現。未驗實機，lint 5 警告含外層已捕捉的 JSON 讀取。 未提交、未發布。
+## v004 · Beta — 合併 `origin/main` v003 ＋ R274 R0-VERIFIED ＋ `calculator-kit v1.1.0` 同位取代（2027-01-01）
 
-## v003 本機靜態檢查續修
-
-損毀或結構異常的加班資料停止寫入並保留輸入，手機頂距 12px。依 [勞動部 115 年最低工資](https://www.mol.gov.tw/1607/28162/28166/28180/99861/28188/29025/post) 標記 2026-01-01 起，下一年度 2027-01-01 提醒查新。 首輪離線並寫立即讀取曾見 1 筆，已保留 first-run.json。改驗兩頁同步後各 2 筆及逐筆一致，完整回測通過。stability 暫存目錄清理曾有 EPERM。未驗實機，待獨立複驗。 未提交或發布。
-
-## v003 · Beta — R274 R0-VERIFIED ＋ `calculator-kit v1.1.0` 同位取代（2027-01-01）
-
+- **合併原則**：完整保留遠端 `v003` (`601a214`) 之 `sitemap.xml`、`tools/blocked-versions.json`、`canonical`／`hreflang`／`og:*`、`<h1>` 台灣在地標題與 `shareEntry()` 語言分享，並正常進版為 **`v004`**。
 - **R0 雙核核定**：`docs/LAW-SPEC.md` 通過獨立第二方官方法源與 5 筆手算覆核（含 S1–S8 法源與函釋），`node tools/check-law-spec.mjs tw-labor-audit --require-r0-verified` **PASS**（`r0Status: R0-VERIFIED`, 8 source URLs, 5 spot checks, 0 errors）。
 - **2026–2027 雙年度規則集**：新增 `tw-labor-2027`（民國 116 年最低工資月薪 **NT$30,900**、時薪 **NT$205**，勞動條 2 字第 1150148692 號公告，`2027-01-01` 生效），保留 `tw-labor-2026`（NT$29,500／NT$196）支援歷史對帳切換，`reviewDue: 2027-12-31`。
 - **法定預設倍率修正（`implementation-bug`）**：預設 `multiplierMode` 由 `'decimal'` 修正為法定精確分數 **`'exact'`（`4/3 · 5/3 · 8/3`）**，同時保留 `'decimal'`（`1.34 / 1.67 / 2.67`）一鍵切換與舊紀錄相容。
 - **同位取代與單庫自足（`calculator-kit v1.1.0`）**：
   - 產出 `calc-kit.js`、`calc-descriptor.js`、`tools/calculator-kit/{descriptor.json,calculator-kit.lock.json,calc-kit.css,runtime/*.mjs}`、`tools/oracles/index.json`（14 筆獨立 Oracle）與 `tools/batch-{profile.json,probes.mjs}`（6 項 R230 探針）。
   - 核心工資/最低工資檢核、加班費（`BigInt` 共分母一次 `CEIL`）、週年制特休當年度/累計/未休折現、新制資遣費與預告工資全數由 `CalculatorKit.createCalculatorEngine(CalculatorDescriptor)` 驅動；含頭含尾年資換算與曆年制逐年折算表保留於 `labor-engine.js`（零功能閹割，並已投遞共用母版缺口提案 **`R287`**、`R288`）。
-  - **保留 `tw-labor-audit.state.v1` 儲存鍵及 v003 `TW-LABOR-AUDIT-P0-001` 防覆寫鎖定機制**（固定 `crypto.randomUUID()` ID、Web Locks、revision marker、刪除衝突偵測與損毀資料保護）。
+  - **保留 `tw-labor-audit.state.v1` 儲存鍵及 v003 `TW-LABOR-AUDIT-P0-001` 防覆寫鎖定機制**。
 - **評審團 2.1 修繕紀錄（Round 1 `87` → Round 2 **`94 / 100`**，0 P0/P1/P2）**：
   - 修復特休「曆年制」最後一年未切齊 `effectiveEnd` 截止日之 `P1` 誤導問題（`labor-engine.js`、`app.js` 補 `.toFixed(2)` 與回歸測試）。
   - 優化手機 `390×844` 首屏結構（單行工具列＋`result-card` 置頂，即時金額完整落於首屏）與桌機 `1280×800` 雙欄平衡（右欄直疊結果＋累計明細、`1.34 / 1.67 / 2.67` 單行不折行、成對全半形括號、`#toastUndoBtn` 升為 `44px`）。
 - **本機驗證結果（全綠）**：
-  - `node tools/prepare-preview.mjs`：`Preview v003`（`offline.html` 已重建）
+  - `node tools/prepare-preview.mjs`：`Preview v004`（`offline.html` 已重建）
   - `node --test tools/verify.mjs`：**23 / 23 PASS**
   - `node tools/verify-calc-app.mjs tw-labor-audit --require-law-spec --smoke`：**PASS**（14 Oracle、6 R230 probes、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）
   - 獨立 2,000 組三方對拍（舊引擎 × `CalculatorKit` × 獨立 `BigInt` Oracle）：**0 差異**、跨期（`2025-12-31` / `2028-01-01`）正確阻斷、突變注入 100% 攔截
-  - 無頭 Chrome CDP E2E：`TW-LABOR-AUDIT-P0-001` 雙頁交換順序（A→B / B→A 皆保留 NT$402 + NT$653 = **NT$1,055**）、`state.v1` 無損遷移與回退相容（`legacy-0` 保留＋新增 `NT$867`）、2026/2027 切換、Case 3 `NT$2,534`、`file://offline.html` `NT$400`、手機頂列 `44px` 零溢位
+  - 無頭 Chrome CDP E2E：`TW-LABOR-AUDIT-P0-001` 雙頁交換順序（NT$402 + NT$653 = **NT$1,055**）、`state.v1` 無損遷移與回退相容（`legacy-0` 保留＋新增 `NT$867`）、2026/2027 切換、Case 3 `NT$2,534`、`file://offline.html` `NT$400`、手機頂列 `<= 56px` 零溢位
   - 獨立評審團 2.1 雙端 6 張截圖實評：**`94 / 100`**（0 P0 / 0 P1 / 0 P2；R105/R110/R053/R099/R203 全綠）
   - 尚未驗實機（iOS/Android Safari/Chrome 真機 PWA 與讀屏器）。
 - **共用規範提案**：`R287`（`date.tenure` 支援 `includeEnd` 與 `date.addDays`）、`R288`（L2 週年制／曆年制區間重疊折算模組）。

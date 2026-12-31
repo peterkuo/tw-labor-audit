@@ -273,6 +273,9 @@
   const formatNtd = n => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
   const formatDec = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  const publicEntry = 'https://peterkuo.github.io/tw-labor-audit/';
+  const shareEntry = () => publicEntry + '?lang=' + currentLang;
+
   function translate() {
     const code = choice || detectLanguage(navigator.languages, navigator.language);
     currentLang = messages[code] ? code : 'en';
@@ -280,7 +283,14 @@
     document.documentElement.lang = currentLang;
     el('lawReview').hidden = !LaborEngine.isLawReviewDue();
     document.documentElement.dir = 'ltr';
-    document.title = t.appTitle;
+    document.title = t.pageTitle;
+    document.querySelector('meta[name="description"]').content = t.summary;
+    const entry = matchLanguage(new URLSearchParams(location.search).get('lang')) ? shareEntry() : publicEntry;
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', entry);
+    for (const [key, value] of Object.entries({url: entry, title: t.pageTitle, description: t.summary,
+      locale: currentLang === 'zh-TW' ? 'zh_TW' : 'en_US'})) {
+      document.querySelector('meta[property="og:' + key + '"]')?.setAttribute('content', value);
+    }
     language.options[0].textContent = t.auto;
     language.value = choice || 'auto';
     for (const id of ['language', 'help', 'close']) {
@@ -922,12 +932,10 @@
   if (el('share')) {
     el('share').onclick = async () => {
       const t = messages[currentLang] || messages.en;
-      const url = /^https?:$/.test(location.protocol)
-        ? location.origin + location.pathname
-        : 'https://peterkuo.github.io/tw-labor-audit/';
+      const url = shareEntry();
       if (typeof navigator.share === 'function') {
         try {
-          await navigator.share({ title: t.appTitle, url });
+          await navigator.share({ title: t.pageTitle, url });
           return;
         } catch (err) {
           if (err?.name === 'AbortError') return;
