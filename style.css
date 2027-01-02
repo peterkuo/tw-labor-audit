@@ -757,3 +757,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 #lawReview { grid-column: 1 / -1; padding: 6px 10px; border-radius: 6px; background: #fff2c2; color: #604300; font-size: .875rem; overflow-wrap: anywhere; }
 #lawSource { color: inherit; }
+
+.share-result-bar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.share-result-bar button { min-height: 44px; padding: .45rem .9rem; }
